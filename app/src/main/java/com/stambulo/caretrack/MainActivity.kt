@@ -1,0 +1,44 @@
+package com.stambulo.caretrack
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import com.stambulo.caretrack.data.network.KtorTrackerApi
+import com.stambulo.caretrack.data.network.createCareTrackHttpClient
+import com.stambulo.caretrack.data.repository.DefaultTrackerRepository
+import com.stambulo.caretrack.feature.trackerlist.DevicesScreen
+import com.stambulo.caretrack.feature.trackerlist.DevicesViewModel
+import com.stambulo.caretrack.uilib.theme.CareTrackTheme
+
+class MainActivity : ComponentActivity() {
+    private val httpClient by lazy(::createCareTrackHttpClient)
+    private val devicesViewModel: DevicesViewModel by viewModels {
+        DevicesViewModel.factory(
+            DefaultTrackerRepository(KtorTrackerApi(httpClient)),
+        )
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            CareTrackTheme {
+                val state = devicesViewModel.uiState.collectAsState().value
+                DevicesScreen(
+                    state = state,
+                    onRetry = devicesViewModel::retry,
+                )
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            httpClient.close()
+        }
+        super.onDestroy()
+    }
+}

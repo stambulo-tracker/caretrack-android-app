@@ -1,0 +1,37 @@
+package com.stambulo.caretrack.data.network
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.url
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+
+interface TrackerApi {
+    suspend fun getTrackers(): List<TrackerDto>
+}
+
+class KtorTrackerApi(
+    private val client: HttpClient,
+) : TrackerApi {
+    override suspend fun getTrackers(): List<TrackerDto> = client.get("trackers").body()
+}
+
+fun createCareTrackHttpClient(): HttpClient = HttpClient(OkHttp) {
+    expectSuccess = true
+
+    defaultRequest {
+        url("https://api.stambulo.com/")
+    }
+
+    install(ContentNegotiation) {
+        json(
+            Json {
+                ignoreUnknownKeys = true
+            },
+        )
+    }
+}
