@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming")
+
 package com.stambulo.caretrack.feature.trackerlist
 
 import androidx.annotation.DrawableRes
@@ -33,9 +35,10 @@ fun TrackerCard(
         onClick = onClick,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(CareTrackTokens.spacing.large),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(CareTrackTokens.spacing.large),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CtDeviceIllustration(
@@ -80,14 +83,16 @@ fun TrackerCard(
 }
 
 @DrawableRes
-private fun DeviceIllustration.drawableResource(): Int = when (this) {
-    DeviceIllustration.Lavender -> R.drawable.ct_device_lavender
-    DeviceIllustration.Mint -> R.drawable.ct_device_mint
-    DeviceIllustration.Peach -> R.drawable.ct_device_peach
-}
+private fun DeviceIllustration.drawableResource(): Int =
+    when (this) {
+        DeviceIllustration.Lavender -> R.drawable.ct_device_lavender
+        DeviceIllustration.Mint -> R.drawable.ct_device_mint
+        DeviceIllustration.Peach -> R.drawable.ct_device_peach
+    }
 
-private fun TrackerConnectionUiState.statusTone(): CtStatusTone = when (this) {
-    TrackerConnectionUiState.Online -> CtStatusTone.Positive
-    TrackerConnectionUiState.ConnectionLost -> CtStatusTone.Warning
-    TrackerConnectionUiState.Offline -> CtStatusTone.Negative
-}
+private fun TrackerConnectionUiState.statusTone(): CtStatusTone =
+    when (this) {
+        TrackerConnectionUiState.Online -> CtStatusTone.Positive
+        TrackerConnectionUiState.ConnectionLost -> CtStatusTone.Warning
+        TrackerConnectionUiState.Offline -> CtStatusTone.Negative
+    }

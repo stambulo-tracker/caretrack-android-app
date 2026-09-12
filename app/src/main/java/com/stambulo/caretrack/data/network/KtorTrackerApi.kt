@@ -20,18 +20,19 @@ class KtorTrackerApi(
     override suspend fun getTrackers(): List<TrackerDto> = client.get("trackers").body()
 }
 
-fun createCareTrackHttpClient(): HttpClient = HttpClient(OkHttp) {
-    expectSuccess = true
+fun createCareTrackHttpClient(): HttpClient =
+    HttpClient(OkHttp) {
+        expectSuccess = true
 
-    defaultRequest {
-        url("https://api.stambulo.com/")
-    }
+        defaultRequest {
+            url("https://api.stambulo.com/")
+        }
 
-    install(ContentNegotiation) {
-        json(
-            Json {
-                ignoreUnknownKeys = true
-            },
-        )
+        install(ContentNegotiation) {
+            json(
+                Json {
+                    ignoreUnknownKeys = true
+                },
+            )
+        }
     }
-}

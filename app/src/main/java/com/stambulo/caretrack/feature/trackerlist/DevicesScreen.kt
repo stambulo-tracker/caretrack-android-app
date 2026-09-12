@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming")
+
 package com.stambulo.caretrack.feature.trackerlist
 
 import androidx.compose.foundation.background
@@ -39,12 +41,13 @@ fun DevicesScreen(
 ) {
     CtScreen(modifier = modifier) {
         LazyColumn(
-            contentPadding = PaddingValues(
-                start = CareTrackTokens.spacing.extraLarge,
-                top = CareTrackTokens.spacing.large,
-                end = CareTrackTokens.spacing.extraLarge,
-                bottom = CareTrackTokens.spacing.extraLarge,
-            ),
+            contentPadding =
+                PaddingValues(
+                    start = CareTrackTokens.spacing.extraLarge,
+                    top = CareTrackTokens.spacing.large,
+                    end = CareTrackTokens.spacing.extraLarge,
+                    bottom = CareTrackTokens.spacing.extraLarge,
+                ),
             verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.medium),
         ) {
             item {
@@ -52,31 +55,34 @@ fun DevicesScreen(
             }
 
             when (state) {
-                DevicesUiState.Loading -> item {
-                    CtStatePane(
-                        title = stringResource(R.string.devices_loading_title),
-                        message = stringResource(R.string.devices_loading_message),
-                        kind = CtStateKind.Loading,
-                    )
-                }
+                DevicesUiState.Loading ->
+                    item {
+                        CtStatePane(
+                            title = stringResource(R.string.devices_loading_title),
+                            message = stringResource(R.string.devices_loading_message),
+                            kind = CtStateKind.Loading,
+                        )
+                    }
 
-                DevicesUiState.Empty -> item {
-                    CtStatePane(
-                        title = stringResource(R.string.devices_empty_title),
-                        message = stringResource(R.string.devices_empty_message),
-                        kind = CtStateKind.Empty,
-                    )
-                }
+                DevicesUiState.Empty ->
+                    item {
+                        CtStatePane(
+                            title = stringResource(R.string.devices_empty_title),
+                            message = stringResource(R.string.devices_empty_message),
+                            kind = CtStateKind.Empty,
+                        )
+                    }
 
-                is DevicesUiState.Error -> item {
-                    CtStatePane(
-                        title = stringResource(R.string.devices_error_title),
-                        message = state.message ?: stringResource(R.string.devices_error_message),
-                        kind = CtStateKind.Error,
-                        actionLabel = stringResource(R.string.retry),
-                        onAction = onRetry,
-                    )
-                }
+                is DevicesUiState.Error ->
+                    item {
+                        CtStatePane(
+                            title = stringResource(R.string.devices_error_title),
+                            message = state.message ?: stringResource(R.string.devices_error_message),
+                            kind = CtStateKind.Error,
+                            actionLabel = stringResource(R.string.retry),
+                            onAction = onRetry,
+                        )
+                    }
 
                 is DevicesUiState.Content -> {
                     item {
@@ -117,13 +123,13 @@ private fun DevicesHeader() {
 @Composable
 private fun DevicesSummaryCard(summary: DevicesSummary) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = CareTrackTokens.colors.positiveContainer,
-                shape = RoundedCornerShape(CareTrackTokens.radii.extraLarge),
-            )
-            .padding(horizontal = 18.dp, vertical = CareTrackTokens.spacing.large),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    color = CareTrackTokens.colors.positiveContainer,
+                    shape = RoundedCornerShape(CareTrackTokens.radii.extraLarge),
+                ).padding(horizontal = 18.dp, vertical = CareTrackTokens.spacing.large),
     ) {
         Text(
             text = stringResource(R.string.devices_summary_title),
@@ -161,45 +167,47 @@ private fun DevicesSummaryCard(summary: DevicesSummary) {
 @Composable
 private fun SummaryDivider() {
     Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(44.dp)
-            .background(CareTrackTokens.colors.positiveBorder.copy(alpha = 0.24f)),
+        modifier =
+            Modifier
+                .width(1.dp)
+                .height(44.dp)
+                .background(CareTrackTokens.colors.positiveBorder.copy(alpha = 0.24f)),
     )
 }
 
-private val previewDevices = listOf(
-    TrackerListItemUiModel(
-        deviceId = "galaxy-s24",
-        name = "Galaxy S24",
-        connectionState = TrackerConnectionUiState.Online,
-        connectionLabel = "Онлайн",
-        lastSeenLabel = "Обновлено 2 мин. назад",
-        batteryLabel = "78%",
-        trackingModeLabel = "PRECISE",
-        illustration = DeviceIllustration.Lavender,
-    ),
-    TrackerListItemUiModel(
-        deviceId = "pixel-8",
-        name = "Pixel 8",
-        connectionState = TrackerConnectionUiState.ConnectionLost,
-        connectionLabel = "Связь потеряна",
-        lastSeenLabel = "Обновлено 8 мин. назад",
-        batteryLabel = "62%",
-        trackingModeLabel = "COARSE",
-        illustration = DeviceIllustration.Mint,
-    ),
-    TrackerListItemUiModel(
-        deviceId = "redmi-note",
-        name = "Redmi Note",
-        connectionState = TrackerConnectionUiState.Offline,
-        connectionLabel = "Офлайн",
-        lastSeenLabel = "Был в сети 3 ч. назад",
-        batteryLabel = "24%",
-        trackingModeLabel = "MEDIUM",
-        illustration = DeviceIllustration.Peach,
-    ),
-)
+private val previewDevices =
+    listOf(
+        TrackerListItemUiModel(
+            deviceId = "galaxy-s24",
+            name = "Galaxy S24",
+            connectionState = TrackerConnectionUiState.Online,
+            connectionLabel = "Онлайн",
+            lastSeenLabel = "Обновлено 2 мин. назад",
+            batteryLabel = "78%",
+            trackingModeLabel = "PRECISE",
+            illustration = DeviceIllustration.Lavender,
+        ),
+        TrackerListItemUiModel(
+            deviceId = "pixel-8",
+            name = "Pixel 8",
+            connectionState = TrackerConnectionUiState.ConnectionLost,
+            connectionLabel = "Связь потеряна",
+            lastSeenLabel = "Обновлено 8 мин. назад",
+            batteryLabel = "62%",
+            trackingModeLabel = "COARSE",
+            illustration = DeviceIllustration.Mint,
+        ),
+        TrackerListItemUiModel(
+            deviceId = "redmi-note",
+            name = "Redmi Note",
+            connectionState = TrackerConnectionUiState.Offline,
+            connectionLabel = "Офлайн",
+            lastSeenLabel = "Был в сети 3 ч. назад",
+            batteryLabel = "24%",
+            trackingModeLabel = "MEDIUM",
+            illustration = DeviceIllustration.Peach,
+        ),
+    )
 
 @Preview(name = "Devices — Light", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable

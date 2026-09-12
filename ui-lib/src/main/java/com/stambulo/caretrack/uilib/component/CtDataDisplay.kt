@@ -1,5 +1,8 @@
+@file:Suppress("FunctionNaming", "MatchingDeclarationName")
+
 package com.stambulo.caretrack.uilib.component
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 
@@ -43,9 +45,10 @@ fun CtStatusIndicator(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .size(CareTrackTokens.sizes.statusDot)
-                .background(color, CircleShape),
+            modifier =
+                Modifier
+                    .size(CareTrackTokens.sizes.statusDot)
+                    .background(color, CircleShape),
         )
         Spacer(Modifier.width(CareTrackTokens.spacing.small))
         Text(
@@ -68,7 +71,11 @@ fun CtInfoChip(
         shape = RoundedCornerShape(CareTrackTokens.radii.pill),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = CareTrackTokens.spacing.medium, vertical = CareTrackTokens.spacing.small),
+            modifier =
+                Modifier.padding(
+                    horizontal = CareTrackTokens.spacing.medium,
+                    vertical = CareTrackTokens.spacing.small,
+                ),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -90,11 +97,12 @@ fun CtMetric(
     modifier: Modifier = Modifier,
     tone: CtStatusTone = CtStatusTone.Neutral,
 ) {
-    val valueColor = if (tone == CtStatusTone.Neutral) {
-        CareTrackTokens.colors.textPrimary
-    } else {
-        tone.color()
-    }
+    val valueColor =
+        if (tone == CtStatusTone.Neutral) {
+            CareTrackTokens.colors.textPrimary
+        } else {
+            tone.color()
+        }
     Column(modifier = modifier) {
         Text(text = value, style = CareTrackTokens.typography.metricValue, color = valueColor)
         Text(text = label, style = CareTrackTokens.typography.chip, color = valueColor)
@@ -108,15 +116,15 @@ fun CtDeviceIllustration(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .size(
-                width = CareTrackTokens.sizes.deviceIllustrationWidth,
-                height = CareTrackTokens.sizes.deviceIllustrationHeight,
-            )
-            .background(
-                color = CareTrackTokens.colors.surfaceSubtle,
-                shape = RoundedCornerShape(17.dp),
-            ),
+        modifier =
+            modifier
+                .size(
+                    width = CareTrackTokens.sizes.deviceIllustrationWidth,
+                    height = CareTrackTokens.sizes.deviceIllustrationHeight,
+                ).background(
+                    color = CareTrackTokens.colors.surfaceSubtle,
+                    shape = RoundedCornerShape(17.dp),
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -129,10 +137,11 @@ fun CtDeviceIllustration(
 }
 
 @Composable
-private fun CtStatusTone.color(): Color = when (this) {
-    CtStatusTone.Positive -> CareTrackTokens.colors.positive
-    CtStatusTone.Warning -> CareTrackTokens.colors.warning
-    CtStatusTone.Negative -> CareTrackTokens.colors.negative
-    CtStatusTone.Neutral -> CareTrackTokens.colors.textMuted
-    CtStatusTone.Info -> CareTrackTokens.colors.info
-}
+private fun CtStatusTone.color(): Color =
+    when (this) {
+        CtStatusTone.Positive -> CareTrackTokens.colors.positive
+        CtStatusTone.Warning -> CareTrackTokens.colors.warning
+        CtStatusTone.Negative -> CareTrackTokens.colors.negative
+        CtStatusTone.Neutral -> CareTrackTokens.colors.textMuted
+        CtStatusTone.Info -> CareTrackTokens.colors.info
+    }

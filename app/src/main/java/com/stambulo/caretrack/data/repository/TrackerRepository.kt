@@ -19,9 +19,10 @@ interface TrackerRepository {
 class DefaultTrackerRepository(
     private val api: TrackerApi,
 ) : TrackerRepository {
-    override suspend fun getTrackers(): Result<List<Tracker>> = runCatching {
-        api.getTrackers().mapNotNull(TrackerDto::toTrackerOrNull)
-    }
+    override suspend fun getTrackers(): Result<List<Tracker>> =
+        runCatching {
+            api.getTrackers().mapNotNull(TrackerDto::toTrackerOrNull)
+        }
 }
 
 private fun TrackerDto.toTrackerOrNull(): Tracker? {

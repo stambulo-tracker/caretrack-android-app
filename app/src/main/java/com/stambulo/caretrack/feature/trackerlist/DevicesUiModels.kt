@@ -29,17 +29,25 @@ data class DevicesSummary(
     val notOnline: Int,
 ) {
     companion object {
-        fun from(devices: List<TrackerListItemUiModel>): DevicesSummary = DevicesSummary(
-            total = devices.size,
-            online = devices.count { it.connectionState == TrackerConnectionUiState.Online },
-            notOnline = devices.count { it.connectionState != TrackerConnectionUiState.Online },
-        )
+        fun from(devices: List<TrackerListItemUiModel>): DevicesSummary =
+            DevicesSummary(
+                total = devices.size,
+                online = devices.count { it.connectionState == TrackerConnectionUiState.Online },
+                notOnline = devices.count { it.connectionState != TrackerConnectionUiState.Online },
+            )
     }
 }
 
 sealed interface DevicesUiState {
     data object Loading : DevicesUiState
+
     data object Empty : DevicesUiState
-    data class Error(val message: String? = null) : DevicesUiState
-    data class Content(val devices: List<TrackerListItemUiModel>) : DevicesUiState
+
+    data class Error(
+        val message: String? = null,
+    ) : DevicesUiState
+
+    data class Content(
+        val devices: List<TrackerListItemUiModel>,
+    ) : DevicesUiState
 }

@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming", "MatchingDeclarationName")
+
 package com.stambulo.caretrack.uilib.component
 
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +35,10 @@ fun CtStatePane(
 ) {
     CtSurfaceCard(modifier = modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(CareTrackTokens.spacing.extraLarge),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(CareTrackTokens.spacing.extraLarge),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -73,10 +76,11 @@ fun CtPrimaryButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = CareTrackTokens.sizes.minimumTouchTarget),
         enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = CareTrackTokens.colors.positive,
-            contentColor = CareTrackTokens.colors.surface,
-        ),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = CareTrackTokens.colors.positive,
+                contentColor = CareTrackTokens.colors.surface,
+            ),
     ) {
         Text(text = text, style = CareTrackTokens.typography.label)
     }

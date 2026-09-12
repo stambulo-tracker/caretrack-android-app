@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming")
+
 package com.stambulo.caretrack.uilib.preview
 
 import androidx.compose.foundation.layout.Arrangement

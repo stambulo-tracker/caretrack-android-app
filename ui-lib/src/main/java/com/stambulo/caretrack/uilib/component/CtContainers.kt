@@ -1,3 +1,5 @@
+@file:Suppress("FunctionNaming")
+
 package com.stambulo.caretrack.uilib.component
 
 import androidx.compose.foundation.background
@@ -30,10 +32,11 @@ fun CtScreen(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(CareTrackTokens.colors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(CareTrackTokens.colors.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         content = content,
     )
 }
@@ -44,14 +47,17 @@ fun CtSurfaceCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(CareTrackTokens.radii.extraLarge)
-    val clickModifier = if (onClick == null) {
-        Modifier
-    } else {
-        Modifier
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-    }
+    val shape =
+        androidx.compose.foundation.shape
+            .RoundedCornerShape(CareTrackTokens.radii.extraLarge)
+    val clickModifier =
+        if (onClick == null) {
+            Modifier
+        } else {
+            Modifier
+                .clip(shape)
+                .clickable(role = Role.Button, onClick = onClick)
+        }
 
     Surface(
         modifier = modifier.then(clickModifier),
@@ -71,10 +77,11 @@ fun CtTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = CareTrackTokens.sizes.minimumTouchTarget)
-            .padding(horizontal = CareTrackTokens.spacing.extraLarge),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = CareTrackTokens.sizes.minimumTouchTarget)
+                .padding(horizontal = CareTrackTokens.spacing.extraLarge),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         navigation?.invoke()

@@ -1,7 +1,10 @@
+@file:Suppress("FunctionNaming")
+
 package com.stambulo.caretrack.uilib.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -9,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.stambulo.caretrack.designtokens.CareTrackColors
 import com.stambulo.caretrack.designtokens.CareTrackElevation
 import com.stambulo.caretrack.designtokens.CareTrackMotion
 import com.stambulo.caretrack.designtokens.CareTrackRadii
@@ -38,43 +42,7 @@ fun CareTrackTheme(
     val motion = CareTrackMotion()
     val typography = CareTrackTypography()
 
-    val materialColors = if (darkTheme) {
-        darkColorScheme(
-            primary = colors.positive,
-            onPrimary = colors.background,
-            primaryContainer = colors.positiveContainer,
-            onPrimaryContainer = colors.textPrimary,
-            secondary = colors.info,
-            secondaryContainer = colors.infoContainer,
-            background = colors.background,
-            onBackground = colors.textPrimary,
-            surface = colors.surface,
-            onSurface = colors.textPrimary,
-            surfaceVariant = colors.neutralContainer,
-            onSurfaceVariant = colors.textSecondary,
-            outline = colors.divider,
-            error = colors.negative,
-            errorContainer = colors.negativeContainer,
-        )
-    } else {
-        lightColorScheme(
-            primary = colors.positive,
-            onPrimary = colors.surface,
-            primaryContainer = colors.positiveContainer,
-            onPrimaryContainer = colors.textPrimary,
-            secondary = colors.info,
-            secondaryContainer = colors.infoContainer,
-            background = colors.background,
-            onBackground = colors.textPrimary,
-            surface = colors.surface,
-            onSurface = colors.textPrimary,
-            surfaceVariant = colors.neutralContainer,
-            onSurfaceVariant = colors.textSecondary,
-            outline = colors.divider,
-            error = colors.negative,
-            errorContainer = colors.negativeContainer,
-        )
-    }
+    val materialColors = careTrackColorScheme(colors, darkTheme)
 
     CompositionLocalProvider(
         LocalCareTrackColors provides colors,
@@ -87,21 +55,66 @@ fun CareTrackTheme(
     ) {
         MaterialTheme(
             colorScheme = materialColors,
-            typography = Typography(
-                displaySmall = typography.screenTitle,
-                titleLarge = typography.sectionTitle,
-                titleMedium = typography.cardTitle,
-                bodyLarge = typography.body,
-                labelLarge = typography.label,
-                bodySmall = typography.caption,
-                labelSmall = typography.chip,
-            ),
-            shapes = Shapes(
-                small = RoundedCornerShape(radii.small),
-                medium = RoundedCornerShape(radii.medium),
-                large = RoundedCornerShape(radii.large),
-            ),
+            typography =
+                Typography(
+                    displaySmall = typography.screenTitle,
+                    titleLarge = typography.sectionTitle,
+                    titleMedium = typography.cardTitle,
+                    bodyLarge = typography.body,
+                    labelLarge = typography.label,
+                    bodySmall = typography.caption,
+                    labelSmall = typography.chip,
+                ),
+            shapes =
+                Shapes(
+                    small = RoundedCornerShape(radii.small),
+                    medium = RoundedCornerShape(radii.medium),
+                    large = RoundedCornerShape(radii.large),
+                ),
             content = content,
         )
     }
 }
+
+private fun careTrackColorScheme(
+    colors: CareTrackColors,
+    darkTheme: Boolean,
+): ColorScheme = if (darkTheme) darkColorSchemeFor(colors) else lightColorSchemeFor(colors)
+
+private fun darkColorSchemeFor(colors: CareTrackColors) =
+    darkColorScheme(
+        primary = colors.positive,
+        onPrimary = colors.background,
+        primaryContainer = colors.positiveContainer,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = colors.info,
+        secondaryContainer = colors.infoContainer,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.neutralContainer,
+        onSurfaceVariant = colors.textSecondary,
+        outline = colors.divider,
+        error = colors.negative,
+        errorContainer = colors.negativeContainer,
+    )
+
+private fun lightColorSchemeFor(colors: CareTrackColors) =
+    lightColorScheme(
+        primary = colors.positive,
+        onPrimary = colors.surface,
+        primaryContainer = colors.positiveContainer,
+        onPrimaryContainer = colors.textPrimary,
+        secondary = colors.info,
+        secondaryContainer = colors.infoContainer,
+        background = colors.background,
+        onBackground = colors.textPrimary,
+        surface = colors.surface,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.neutralContainer,
+        onSurfaceVariant = colors.textSecondary,
+        outline = colors.divider,
+        error = colors.negative,
+        errorContainer = colors.negativeContainer,
+    )
