@@ -3,10 +3,12 @@ name: Android CI
 on:
   push:
     branches:
-      - '**'
+      - main
+
   pull_request:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -29,20 +31,17 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Set up JDK 25
+      - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '21'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android API 37.0
-        run: sdkmanager 'platforms;android-37.0'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run tests, lint and build
+      - name: Run quality checks, tests and build
         run: ./gradlew --no-daemon ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug
