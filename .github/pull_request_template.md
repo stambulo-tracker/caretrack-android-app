@@ -1,18 +1,96 @@
-## Что изменено
+## Summary
 
-<!-- Кратко опишите изменения и их цель. -->
+Briefly describe what this PR changes.
 
-## Как проверить
+Example:
+- connect CareTrack tracker list to `GET /trackers`
+- add network DTOs and repository
+- add ViewModel/UI state for loading, content, empty and error states
+- render real tracker data in the existing `DevicesScreen`
 
-<!-- Перечислите выполненные проверки и шаги для ручной проверки. -->
+## Scope
 
-- [ ] `./gradlew testDebugUnitTest lintDebug assembleDebug`
-- [ ] Проверено на устройстве или эмуляторе (если менялся UI/поведение)
+This PR includes:
+- ...
 
-## Скриншоты
+This PR does NOT include:
+- ...
 
-<!-- Добавьте скриншоты для изменений интерфейса или удалите раздел. -->
+Example:
+- no Tracker details screen
+- no map integration
+- no tracker commands
+- no observation session logic
 
-## Дополнительно
+## Backend / API
 
-<!-- Укажите связанные задачи, ограничения или особенности миграции, если они есть. -->
+API used:
+- `GET /trackers`
+
+Contract changes:
+- [ ] No backend changes
+- [ ] Backend changes included
+- [ ] API contract changed
+
+Notes:
+- ...
+
+## UI / UX
+
+Describe visible UI changes.
+
+Example:
+- existing tracker cards now display real backend data
+- existing empty state is preserved
+- network errors show an error state
+
+Screenshots:
+<!-- Add screenshots if UI changed -->
+
+## Implementation
+
+Main technical changes:
+- ...
+- ...
+- ...
+
+Architecture notes:
+- ...
+
+## Verification
+
+Local checks:
+
+- [ ] `testDebugUnitTest`
+- [ ] `lintDebug`
+- [ ] `assembleDebug`
+- [ ] App launched on emulator/device
+- [ ] Main scenario manually verified
+
+Manual verification steps:
+1. ...
+2. ...
+3. ...
+
+## CI
+
+- [ ] GitHub Actions passed
+- [ ] No new warnings/errors introduced
+
+## Known limitations
+
+- None
+
+or:
+
+- ...
+- ...
+
+## Checklist
+
+- [ ] Changes are limited to the intended CareTrack task
+- [ ] Existing `design-tokens` and `ui-lib` conventions are preserved
+- [ ] No unnecessary dependencies/frameworks added
+- [ ] No secrets or local configuration committed
+- [ ] Code is reasonably testable
+- [ ] No unrelated refactoring included
