@@ -1,0 +1,80 @@
+package com.stambulo.caretrack.feature.trackerlist
+
+import com.stambulo.caretrack.data.repository.Tracker
+import com.stambulo.caretrack.data.repository.TrackerRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DevicesViewModelLoadingTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun `keeps loading visible until the initial request succeeds`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val response = CompletableDeferred<Result<List<Tracker>>>()
+            val viewModel = DevicesViewModel(DeferredTrackerRepository(response))
+
+            runCurrent()
+            assertEquals(DevicesUiState.Loading, viewModel.uiState.value)
+
+            response.complete(Result.success(listOf(tracker("first-device"))))
+            advanceUntilIdle()
+
+            assertEquals("first-device", viewModel.contentDeviceId())
+        }
+
+    @Test
+    fun `returns to loading while retry request is pending`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val initialResponse = CompletableDeferred<Result<List<Tracker>>>()
+            val retryResponse = CompletableDeferred<Result<List<Tracker>>>()
+            val viewModel =
+                DevicesViewModel(
+                    DeferredTrackerRepository(initialResponse, retryResponse),
+                )
+
+            initialResponse.complete(Result.success(listOf(tracker("first-device"))))
+            advanceUntilIdle()
+            assertEquals("first-device", viewModel.contentDeviceId())
+
+            viewModel.retry()
+            runCurrent()
+            assertEquals(DevicesUiState.Loading, viewModel.uiState.value)
+
+            retryResponse.complete(Result.success(listOf(tracker("updated-device"))))
+            advanceUntilIdle()
+
+            assertEquals("updated-device", viewModel.contentDeviceId())
+        }
+
+    private fun tracker(deviceId: String) =
+        Tracker(
+            deviceId = deviceId,
+            name = deviceId,
+            trackingMode = "IDLE",
+            connectionStatus = "ONLINE",
+            lastSeenAt = null,
+            batteryLevel = null,
+        )
+
+    private fun DevicesViewModel.contentDeviceId(): String {
+        val content = uiState.value as DevicesUiState.Content
+        return content.devices.single().deviceId
+    }
+
+    private class DeferredTrackerRepository(
+        vararg responses: CompletableDeferred<Result<List<Tracker>>>,
+    ) : TrackerRepository {
+        private val responses = responses.iterator()
+
+        override suspend fun getTrackers(): Result<List<Tracker>> = responses.next().await()
+    }
+}
