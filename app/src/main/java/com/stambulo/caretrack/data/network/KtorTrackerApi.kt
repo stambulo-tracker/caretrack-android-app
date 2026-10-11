@@ -12,12 +12,18 @@ import kotlinx.serialization.json.Json
 
 interface TrackerApi {
     suspend fun getTrackers(): List<TrackerDto>
+
+    suspend fun checkHealth()
 }
 
 class KtorTrackerApi(
     private val client: HttpClient,
 ) : TrackerApi {
     override suspend fun getTrackers(): List<TrackerDto> = client.get("trackers").body()
+
+    override suspend fun checkHealth() {
+        client.get("health")
+    }
 }
 
 fun createCareTrackHttpClient(): HttpClient =

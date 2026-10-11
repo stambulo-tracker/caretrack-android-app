@@ -3,7 +3,7 @@ package com.stambulo.caretrack.feature.trackerlist
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -41,29 +41,33 @@ class DevicesViewModelTest {
                     clock = Clock.fixed(now, ZoneOffset.UTC),
                 )
 
-            advanceUntilIdle()
+            try {
+                runCurrent()
 
-            assertEquals(
-                DevicesUiState.Content(
-                    listOf(
-                        TrackerListItemUiModel(
-                            deviceId = "device-1",
-                            name = "Tracker One",
-                            connectionState = TrackerConnectionUiState.Online,
-                            connectionLabel = "Онлайн",
-                            lastSeenLabel = "Обновлено 30 мин. назад",
-                            batteryLabel = "80%",
-                            trackingModeLabel = "IDLE",
-                            illustration =
-                                DeviceIllustration.entries[
-                                    ("device-1".hashCode() and Int.MAX_VALUE) %
-                                        DeviceIllustration.entries.size,
-                                ],
+                assertEquals(
+                    DevicesUiState.Content(
+                        listOf(
+                            TrackerListItemUiModel(
+                                deviceId = "device-1",
+                                name = "Tracker One",
+                                connectionState = TrackerConnectionUiState.Online,
+                                connectionLabel = "Онлайн",
+                                lastSeenLabel = "Обновлено 30 мин. назад",
+                                batteryLabel = "80%",
+                                trackingModeLabel = "IDLE",
+                                illustration =
+                                    DeviceIllustration.entries[
+                                        ("device-1".hashCode() and Int.MAX_VALUE) %
+                                            DeviceIllustration.entries.size,
+                                    ],
+                            ),
                         ),
                     ),
-                ),
-                viewModel.uiState.value,
-            )
+                    viewModel.uiState.value,
+                )
+            } finally {
+                viewModel.stopForTest()
+            }
         }
 
     @Test
@@ -71,9 +75,13 @@ class DevicesViewModelTest {
         runTest(mainDispatcherRule.dispatcher) {
             val viewModel = DevicesViewModel(FakeTrackerRepository(Result.success(emptyList())))
 
-            advanceUntilIdle()
+            try {
+                runCurrent()
 
-            assertEquals(DevicesUiState.Empty, viewModel.uiState.value)
+                assertEquals(DevicesUiState.Empty, viewModel.uiState.value)
+            } finally {
+                viewModel.stopForTest()
+            }
         }
 
     @Test
@@ -85,21 +93,24 @@ class DevicesViewModelTest {
                 )
             val viewModel = DevicesViewModel(repository)
 
-            advanceUntilIdle()
-            assertEquals(DevicesUiState.Error(), viewModel.uiState.value)
+            try {
+                runCurrent()
+                assertEquals(DevicesUiState.Error(), viewModel.uiState.value)
 
-            repository.result =
-                Result.success(
-                    listOf(Tracker("device-1", "Tracker", "IDLE", "OFFLINE", null, null)),
-                )
-            viewModel.retry()
-            advanceUntilIdle()
+                repository.result =
+                    Result.success(
+                        listOf(Tracker("device-1", "Tracker", "IDLE", "OFFLINE", null, null)),
+                    )
+                viewModel.retry()
+                runCurrent()
 
-            assertEquals(2, repository.calls)
-            assertEquals(
-                TrackerConnectionUiState.Offline,
-                (viewModel.uiState.value as DevicesUiState.Content).devices.single().connectionState,
-            )
+                assertEquals(2, repository.calls)
+                val state = viewModel.uiState.value as DevicesUiState.Content
+                assertEquals(TrackerConnectionUiState.Offline, state.devices.single().connectionState)
+                assertEquals(true, state.isBackendAvailable)
+            } finally {
+                viewModel.stopForTest()
+            }
         }
 
     @Test
@@ -126,25 +137,36 @@ class DevicesViewModelTest {
                     clock = Clock.fixed(now, ZoneOffset.UTC),
                 )
 
-            advanceUntilIdle()
+            try {
+                runCurrent()
 
-            val device = (viewModel.uiState.value as DevicesUiState.Content).devices.single()
-            assertEquals("device-1", device.name)
-            assertEquals(TrackerConnectionUiState.ConnectionLost, device.connectionState)
-            assertEquals("Нет данных", device.connectionLabel)
-            assertEquals("Нет данных", device.batteryLabel)
-            assertEquals("Нет данных", device.trackingModeLabel)
-            assertEquals("Был в сети 11 сент., 12:00", device.lastSeenLabel)
+                val device = (viewModel.uiState.value as DevicesUiState.Content).devices.single()
+                assertEquals("device-1", device.name)
+                assertEquals(TrackerConnectionUiState.ConnectionLost, device.connectionState)
+                assertEquals("Нет данных", device.connectionLabel)
+                assertEquals("Нет данных", device.batteryLabel)
+                assertEquals("Нет данных", device.trackingModeLabel)
+                assertEquals("Был в сети 11 сент., 12:00", device.lastSeenLabel)
+            } finally {
+                viewModel.stopForTest()
+            }
         }
+
+    private fun DevicesViewModel.stopForTest() {
+        onStop()
+    }
 
     private class FakeTrackerRepository(
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
         var calls = 0
+        var healthResult: Result<Unit> = Result.success(Unit)
 
         override suspend fun getTrackers(): Result<List<Tracker>> {
             calls += 1
             return result
         }
+
+        override suspend fun checkHealth(): Result<Unit> = healthResult
     }
 }

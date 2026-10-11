@@ -11,6 +11,7 @@
     <string name="devices_empty_message">Подключённые Tracker появятся здесь</string>
     <string name="devices_error_title">Не удалось загрузить устройства</string>
     <string name="devices_error_message">Проверьте подключение и попробуйте ещё раз</string>
+    <string name="backend_unavailable">Сервер недоступен</string>
     <string name="retry">Повторить</string>
     <string name="battery_value">Заряд: %1$s</string>
     <string name="tracking_mode_value">Режим: %1$s</string>

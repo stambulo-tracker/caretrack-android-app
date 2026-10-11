@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ import com.stambulo.caretrack.uilib.component.CtMetric
 import com.stambulo.caretrack.uilib.component.CtScreen
 import com.stambulo.caretrack.uilib.component.CtStateKind
 import com.stambulo.caretrack.uilib.component.CtStatePane
+import com.stambulo.caretrack.uilib.component.CtStatusIndicator
 import com.stambulo.caretrack.uilib.component.CtStatusTone
 import com.stambulo.caretrack.uilib.theme.CareTrackTheme
 
@@ -54,6 +56,12 @@ fun DevicesScreen(
                 DevicesHeader()
             }
 
+            if (!state.isBackendAvailable) {
+                item {
+                    BackendUnavailableBanner()
+                }
+            }
+
             when (state) {
                 DevicesUiState.Loading ->
                     item {
@@ -73,16 +81,7 @@ fun DevicesScreen(
                         )
                     }
 
-                is DevicesUiState.Error ->
-                    item {
-                        CtStatePane(
-                            title = stringResource(R.string.devices_error_title),
-                            message = state.message ?: stringResource(R.string.devices_error_message),
-                            kind = CtStateKind.Error,
-                            actionLabel = stringResource(R.string.retry),
-                            onAction = onRetry,
-                        )
-                    }
+                is DevicesUiState.Error -> errorDeviceItem(state, onRetry)
 
                 is DevicesUiState.Content -> {
                     item {
@@ -100,6 +99,38 @@ fun DevicesScreen(
                 }
             }
         }
+    }
+}
+
+private val errorDeviceItem: LazyListScope.(DevicesUiState.Error, () -> Unit) -> Unit = { state, onRetry ->
+    item {
+        CtStatePane(
+            title = stringResource(R.string.devices_error_title),
+            message = state.message ?: stringResource(R.string.devices_error_message),
+            kind = CtStateKind.Error,
+            actionLabel = stringResource(R.string.retry),
+            onAction = onRetry,
+        )
+    }
+}
+
+@Composable
+private fun BackendUnavailableBanner(modifier: Modifier = Modifier) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(
+                    color = CareTrackTokens.colors.negativeContainer,
+                    shape = RoundedCornerShape(CareTrackTokens.radii.extraLarge),
+                ).padding(horizontal = 18.dp, vertical = CareTrackTokens.spacing.large),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        CtStatusIndicator(
+            label = stringResource(R.string.backend_unavailable),
+            tone = CtStatusTone.Negative,
+        )
     }
 }
 
@@ -150,14 +181,20 @@ private fun DevicesSummaryCard(summary: DevicesSummary) {
             CtMetric(
                 value = summary.online.toString(),
                 label = stringResource(R.string.devices_online),
-                modifier = Modifier.weight(1f).padding(start = CareTrackTokens.spacing.large),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(start = CareTrackTokens.spacing.large),
                 tone = CtStatusTone.Positive,
             )
             SummaryDivider()
             CtMetric(
                 value = summary.notOnline.toString(),
                 label = stringResource(R.string.devices_not_online),
-                modifier = Modifier.weight(1f).padding(start = CareTrackTokens.spacing.large),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(start = CareTrackTokens.spacing.large),
                 tone = CtStatusTone.Negative,
             )
         }
@@ -246,5 +283,18 @@ private fun DevicesEmptyPreview() {
 private fun DevicesErrorPreview() {
     CareTrackTheme {
         DevicesScreen(DevicesUiState.Error())
+    }
+}
+
+@Preview(
+    name = "Devices — Backend Unavailable",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 915,
+)
+@Composable
+private fun DevicesBackendUnavailablePreview() {
+    CareTrackTheme {
+        DevicesScreen(DevicesUiState.Content(devices = previewDevices, isBackendAvailable = false))
     }
 }

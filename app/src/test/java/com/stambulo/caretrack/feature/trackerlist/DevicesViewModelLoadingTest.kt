@@ -4,7 +4,6 @@ import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -26,9 +25,10 @@ class DevicesViewModelLoadingTest {
             assertEquals(DevicesUiState.Loading, viewModel.uiState.value)
 
             response.complete(Result.success(listOf(tracker("first-device"))))
-            advanceUntilIdle()
+            runCurrent()
 
             assertEquals("first-device", viewModel.contentDeviceId())
+            viewModel.onStop()
         }
 
     @Test
@@ -42,7 +42,7 @@ class DevicesViewModelLoadingTest {
                 )
 
             initialResponse.complete(Result.success(listOf(tracker("first-device"))))
-            advanceUntilIdle()
+            runCurrent()
             assertEquals("first-device", viewModel.contentDeviceId())
 
             viewModel.retry()
@@ -50,9 +50,10 @@ class DevicesViewModelLoadingTest {
             assertEquals(DevicesUiState.Loading, viewModel.uiState.value)
 
             retryResponse.complete(Result.success(listOf(tracker("updated-device"))))
-            advanceUntilIdle()
+            runCurrent()
 
             assertEquals("updated-device", viewModel.contentDeviceId())
+            viewModel.onStop()
         }
 
     private fun tracker(deviceId: String) =
@@ -76,5 +77,7 @@ class DevicesViewModelLoadingTest {
         private val responses = responses.iterator()
 
         override suspend fun getTrackers(): Result<List<Tracker>> = responses.next().await()
+
+        override suspend fun checkHealth(): Result<Unit> = Result.success(Unit)
     }
 }

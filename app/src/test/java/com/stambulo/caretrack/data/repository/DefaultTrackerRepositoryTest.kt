@@ -40,6 +40,8 @@ class DefaultTrackerRepositoryTest {
                 DefaultTrackerRepository(
                     object : TrackerApi {
                         override suspend fun getTrackers(): List<TrackerDto> = error("Network unavailable")
+
+                        override suspend fun checkHealth(): Unit = error("Network unavailable")
                     },
                 )
 
@@ -74,9 +76,34 @@ class DefaultTrackerRepositoryTest {
             )
         }
 
+    @Test
+    fun `returns health success when API checkHealth succeeds`() =
+        runBlocking {
+            val repository = DefaultTrackerRepository(FakeTrackerApi(emptyList()))
+
+            assertTrue(repository.checkHealth().isSuccess)
+        }
+
+    @Test
+    fun `returns health failure when API checkHealth throws`() =
+        runBlocking {
+            val repository =
+                DefaultTrackerRepository(
+                    object : TrackerApi {
+                        override suspend fun getTrackers(): List<TrackerDto> = emptyList()
+
+                        override suspend fun checkHealth(): Unit = error("Backend down")
+                    },
+                )
+
+            assertTrue(repository.checkHealth().isFailure)
+        }
+
     private class FakeTrackerApi(
         private val trackers: List<TrackerDto>,
     ) : TrackerApi {
         override suspend fun getTrackers(): List<TrackerDto> = trackers
+
+        override suspend fun checkHealth() = Unit
     }
 }
