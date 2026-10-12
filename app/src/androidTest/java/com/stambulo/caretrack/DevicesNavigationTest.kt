@@ -1,0 +1,105 @@
+package com.stambulo.caretrack
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
+import com.stambulo.caretrack.feature.trackerlist.DevicesRoute
+import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
+import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
+import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
+import com.stambulo.caretrack.uilib.theme.CareTrackTheme
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class DevicesNavigationTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val google = device("google-id", "Google", "78%")
+    private val oppo = device("oppo-id", "OPPO", "24%")
+    private val state = mutableStateOf<DevicesUiState>(DevicesUiState.Content(listOf(google, oppo)))
+
+    @Test
+    fun opensSelectedDeviceAndReturnsWithBackButton() {
+        showRoute()
+        compose.onNodeWithText("Google").performClick()
+        compose.onNodeWithText("78%").assertIsDisplayed()
+        val screenshot = compose.onRoot().captureToImage().asAndroidBitmap()
+        val cacheDir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val screenshotFile = File(cacheDir, "device-details.png")
+        screenshotFile.outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        compose.onNodeWithText("OPPO").assertDoesNotExist()
+        compose.onNodeWithText("Запросить геопозицию").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
+        compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
+        compose.onNodeWithText("OPPO").performScrollTo().performClick()
+        compose.onNodeWithText("24%").assertIsDisplayed()
+        compose.onNodeWithText("Google").assertDoesNotExist()
+    }
+
+    @Test
+    fun systemBackReturnsToList() {
+        showRoute()
+        compose.onNodeWithText("OPPO").performScrollTo().performClick()
+        compose.onNodeWithText("24%").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
+    }
+
+    @Test
+    fun disappearedDeviceShowsMissingStateAndCanReturn() {
+        showRoute()
+        compose.onNodeWithText("Google").performClick()
+        compose.runOnIdle { state.value = DevicesUiState.Content(listOf(oppo)) }
+        compose.onNodeWithText("Устройство не найдено").assertIsDisplayed()
+        compose.onNodeWithText("78%").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("OPPO").assertIsDisplayed()
+    }
+
+    private fun showRoute() {
+        compose.setContent {
+            CareTrackTheme { DevicesRoute(state = state.value, onRetry = {}) }
+        }
+    }
+
+    @Test
+    fun selectedDeviceSurvivesSavedStateRestoration() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            CareTrackTheme { DevicesRoute(state = state.value, onRetry = {}) }
+        }
+        compose.onNodeWithText("OPPO").performScrollTo().performClick()
+        compose.onNodeWithText("24%").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("24%").assertIsDisplayed()
+        compose.onNodeWithText("Google").assertDoesNotExist()
+    }
+
+    private fun device(
+        id: String,
+        name: String,
+        battery: String,
+    ) = TrackerListItemUiModel(
+        deviceId = id,
+        name = name,
+        connectionState = TrackerConnectionUiState.Online,
+        connectionLabel = "Онлайн",
+        lastSeenLabel = "Нет данных",
+        batteryLabel = battery,
+        trackingModeLabel = "PRECISE",
+    )
+}
