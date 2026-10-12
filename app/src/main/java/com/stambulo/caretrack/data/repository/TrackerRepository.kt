@@ -14,6 +14,8 @@ data class Tracker(
 
 interface TrackerRepository {
     suspend fun getTrackers(): Result<List<Tracker>>
+
+    suspend fun checkHealth(): Result<Unit>
 }
 
 class DefaultTrackerRepository(
@@ -22,6 +24,11 @@ class DefaultTrackerRepository(
     override suspend fun getTrackers(): Result<List<Tracker>> =
         runCatching {
             api.getTrackers().mapNotNull(TrackerDto::toTrackerOrNull)
+        }
+
+    override suspend fun checkHealth(): Result<Unit> =
+        runCatching {
+            api.checkHealth()
         }
 }
 

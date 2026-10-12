@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Duration
@@ -18,30 +21,93 @@ import java.util.Locale
 class DevicesViewModel(
     private val repository: TrackerRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val pollingIntervalMs: Long = POLLING_INTERVAL_MS,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<DevicesUiState>(DevicesUiState.Loading)
     val uiState: StateFlow<DevicesUiState> = _uiState.asStateFlow()
 
+    private var pollingJob: Job? = null
+    private var isSyncing = false
+
     init {
-        loadTrackers()
+        onStart()
     }
 
-    fun retry() = loadTrackers()
+    fun onStart() {
+        startPolling()
+    }
 
-    private fun loadTrackers() {
+    fun onStop() {
+        stopPolling()
+    }
+
+    fun retry() {
+        _uiState.value = DevicesUiState.Loading
+        syncNow()
+    }
+
+    private fun startPolling() {
+        pollingJob?.cancel()
+        pollingJob =
+            viewModelScope.launch {
+                while (isActive) {
+                    performSync()
+                    delay(pollingIntervalMs)
+                }
+            }
+    }
+
+    private fun stopPolling() {
+        pollingJob?.cancel()
+        pollingJob = null
+    }
+
+    private fun syncNow() {
         viewModelScope.launch {
-            _uiState.value = DevicesUiState.Loading
-            _uiState.value =
-                repository.getTrackers().fold(
-                    onSuccess = { trackers ->
-                        if (trackers.isEmpty()) {
-                            DevicesUiState.Empty
+            performSync()
+        }
+    }
+
+    private suspend fun performSync() {
+        if (isSyncing) return
+        isSyncing = true
+        try {
+            val isHealthOk = repository.checkHealth().isSuccess
+            if (!isHealthOk) {
+                val currentState = _uiState.value
+                _uiState.value =
+                    if (currentState is DevicesUiState.Content) {
+                        currentState.copy(isBackendAvailable = false)
+                    } else {
+                        DevicesUiState.Error(isBackendAvailable = false)
+                    }
+                return
+            }
+
+            repository.getTrackers().fold(
+                onSuccess = { trackers ->
+                    if (trackers.isEmpty()) {
+                        _uiState.value = DevicesUiState.Empty
+                    } else {
+                        _uiState.value =
+                            DevicesUiState.Content(
+                                devices = trackers.map(::toUiModel),
+                                isBackendAvailable = true,
+                            )
+                    }
+                },
+                onFailure = {
+                    val currentState = _uiState.value
+                    _uiState.value =
+                        if (currentState is DevicesUiState.Content) {
+                            currentState.copy(isBackendAvailable = false)
                         } else {
-                            DevicesUiState.Content(trackers.map(::toUiModel))
+                            DevicesUiState.Error(isBackendAvailable = false)
                         }
-                    },
-                    onFailure = { DevicesUiState.Error() },
-                )
+                },
+            )
+        } finally {
+            isSyncing = false
         }
     }
 
@@ -84,6 +150,7 @@ class DevicesViewModel(
 private val lastSeenFormatter = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("ru"))
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+private const val POLLING_INTERVAL_MS = 12_000L
 
 private fun String?.toConnectionState(): TrackerConnectionUiState =
     when (this?.uppercase()) {

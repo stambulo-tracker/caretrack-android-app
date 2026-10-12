@@ -35,6 +35,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        devicesViewModel.onStart()
+    }
+
+    override fun onStop() {
+        devicesViewModel.onStop()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         if (isFinishing) {
             httpClient.close()
