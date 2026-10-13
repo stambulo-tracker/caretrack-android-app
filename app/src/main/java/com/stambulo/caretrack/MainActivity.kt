@@ -9,7 +9,7 @@ import androidx.compose.runtime.collectAsState
 import com.stambulo.caretrack.data.network.KtorTrackerApi
 import com.stambulo.caretrack.data.network.createCareTrackHttpClient
 import com.stambulo.caretrack.data.repository.DefaultTrackerRepository
-import com.stambulo.caretrack.feature.trackerlist.DevicesScreen
+import com.stambulo.caretrack.feature.trackerlist.DevicesRoute
 import com.stambulo.caretrack.feature.trackerlist.DevicesViewModel
 import com.stambulo.caretrack.uilib.theme.CareTrackTheme
 
@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CareTrackTheme {
                 val state = devicesViewModel.uiState.collectAsState().value
-                DevicesScreen(
+                DevicesRoute(
                     state = state,
                     onRetry = devicesViewModel::retry,
                 )
