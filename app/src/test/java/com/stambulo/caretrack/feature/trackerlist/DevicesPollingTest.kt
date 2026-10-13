@@ -26,7 +26,7 @@ class DevicesPollingTest {
             try {
                 runCurrent()
                 val selected = viewModel.uiState.value.findDevice("google-id")
-                assertEquals(TrackerConnectionUiState.Online, selected?.connectionState)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Online, isDetailsAvailable = true)
 
                 repository.available = false
                 advanceTimeBy(100)
@@ -35,10 +35,18 @@ class DevicesPollingTest {
                 assertEquals(selected, viewModel.uiState.value.findDevice("google-id"))
 
                 repository.available = true
-                repository.trackers = repository.trackers.map { it.copy(batteryLevel = 25, trackingMode = "PRECISE") }
+                repository.trackers =
+                    repository.trackers.map {
+                        it.copy(
+                            connectionStatus = "OFFLINE",
+                            batteryLevel = 25,
+                            trackingMode = "PRECISE",
+                        )
+                    }
                 advanceTimeBy(100)
                 runCurrent()
                 assertTrue(viewModel.uiState.value.isBackendAvailable)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
                 assertEquals(
                     "25%",
                     viewModel.uiState.value
@@ -52,6 +60,19 @@ class DevicesPollingTest {
                         ?.trackingModeLabel,
                 )
 
+                repository.available = false
+                advanceTimeBy(100)
+                runCurrent()
+                assertFalse(viewModel.uiState.value.isBackendAvailable)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
+
+                repository.available = true
+                repository.trackers = repository.trackers.map { it.copy(connectionStatus = "ONLINE") }
+                advanceTimeBy(100)
+                runCurrent()
+                assertTrue(viewModel.uiState.value.isBackendAvailable)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Online, isDetailsAvailable = true)
+
                 repository.trackers = emptyList()
                 advanceTimeBy(100)
                 runCurrent()
@@ -61,6 +82,16 @@ class DevicesPollingTest {
                 viewModel.onStop()
             }
         }
+
+    private fun assertDeviceState(
+        viewModel: DevicesViewModel,
+        connectionState: TrackerConnectionUiState,
+        isDetailsAvailable: Boolean,
+    ) {
+        val device = viewModel.uiState.value.findDevice("google-id")
+        assertEquals(connectionState, device?.connectionState)
+        assertEquals(isDetailsAvailable, device?.isDetailsAvailable)
+    }
 
     private class PollingRepository : TrackerRepository {
         var available = true

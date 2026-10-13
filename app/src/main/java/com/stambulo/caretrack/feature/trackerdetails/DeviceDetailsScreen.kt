@@ -39,13 +39,13 @@ import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
 import com.stambulo.caretrack.feature.trackerlist.findDevice
-import com.stambulo.caretrack.uilib.component.CtInfoChip
-import com.stambulo.caretrack.uilib.component.CtScreen
-import com.stambulo.caretrack.uilib.component.CtStateKind
-import com.stambulo.caretrack.uilib.component.CtStatePane
-import com.stambulo.caretrack.uilib.component.CtStatusIndicator
-import com.stambulo.caretrack.uilib.component.CtStatusTone
-import com.stambulo.caretrack.uilib.component.CtSurfaceCard
+import com.stambulo.caretrack.uilib.component.CareTrackInfoChip
+import com.stambulo.caretrack.uilib.component.CareTrackScreen
+import com.stambulo.caretrack.uilib.component.CareTrackStateKind
+import com.stambulo.caretrack.uilib.component.CareTrackStatePane
+import com.stambulo.caretrack.uilib.component.CareTrackStatusIndicator
+import com.stambulo.caretrack.uilib.component.CareTrackStatusTone
+import com.stambulo.caretrack.uilib.component.CareTrackSurfaceCard
 
 @Composable
 fun DeviceDetailsScreen(
@@ -55,7 +55,7 @@ fun DeviceDetailsScreen(
     onRetry: () -> Unit,
 ) {
     val device = state.findDevice(deviceId)
-    CtScreen {
+    CareTrackScreen {
         LazyColumn(
             contentPadding =
                 PaddingValues(
@@ -82,7 +82,7 @@ fun DeviceDetailsScreen(
             }
             if (!state.isBackendAvailable) {
                 item {
-                    CtStatusIndicator(stringResource(R.string.backend_unavailable), CtStatusTone.Negative)
+                    CareTrackStatusIndicator(stringResource(R.string.backend_unavailable), CareTrackStatusTone.Negative)
                 }
             }
             if (device == null) {
@@ -161,31 +161,31 @@ private fun UnavailableDevice(
 ) {
     when (state) {
         DevicesUiState.Loading ->
-            CtStatePane(
+            CareTrackStatePane(
                 title = stringResource(R.string.devices_loading_title),
                 message = stringResource(R.string.devices_loading_message),
-                kind = CtStateKind.Loading,
+                kind = CareTrackStateKind.Loading,
             )
         is DevicesUiState.Error ->
-            CtStatePane(
+            CareTrackStatePane(
                 title = stringResource(R.string.devices_error_title),
                 message = stringResource(R.string.devices_error_message),
-                kind = CtStateKind.Error,
+                kind = CareTrackStateKind.Error,
                 actionLabel = stringResource(R.string.retry),
                 onAction = onRetry,
             )
         else ->
-            CtStatePane(
+            CareTrackStatePane(
                 title = stringResource(R.string.device_missing_title),
                 message = stringResource(R.string.device_missing_message),
-                kind = CtStateKind.Empty,
+                kind = CareTrackStateKind.Empty,
             )
     }
 }
 
 @Composable
 private fun DeviceOverview(device: TrackerListItemUiModel) {
-    CtSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+    CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(CareTrackTokens.spacing.large),
             horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large),
@@ -199,7 +199,7 @@ private fun DeviceOverview(device: TrackerListItemUiModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painterResource(R.drawable.ct_details_phone),
+                    painterResource(R.drawable.caretrack_details_phone),
                     contentDescription = null,
                     modifier = Modifier.size(46.dp, 82.dp),
                 )
@@ -209,12 +209,12 @@ private fun DeviceOverview(device: TrackerListItemUiModel) {
                 verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
             ) {
                 Text(device.name, style = CareTrackTokens.typography.cardTitle)
-                CtStatusIndicator(
+                CareTrackStatusIndicator(
                     device.connectionLabel,
                     when (device.connectionState) {
-                        TrackerConnectionUiState.Online -> CtStatusTone.Positive
-                        TrackerConnectionUiState.Offline -> CtStatusTone.Negative
-                        TrackerConnectionUiState.ConnectionLost -> CtStatusTone.Warning
+                        TrackerConnectionUiState.Online -> CareTrackStatusTone.Positive
+                        TrackerConnectionUiState.Offline -> CareTrackStatusTone.Negative
+                        TrackerConnectionUiState.ConnectionLost -> CareTrackStatusTone.Warning
                     },
                 )
                 Text(
@@ -223,8 +223,8 @@ private fun DeviceOverview(device: TrackerListItemUiModel) {
                     color = CareTrackTokens.colors.textMuted,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small)) {
-                    CtInfoChip(device.batteryLabel)
-                    CtInfoChip(stringResource(R.string.device_no_data))
+                    CareTrackInfoChip(device.batteryLabel)
+                    CareTrackInfoChip(stringResource(R.string.device_no_data))
                 }
             }
         }
@@ -236,7 +236,7 @@ private fun DetailsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    CtSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+    CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(CareTrackTokens.spacing.large),
             verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large),

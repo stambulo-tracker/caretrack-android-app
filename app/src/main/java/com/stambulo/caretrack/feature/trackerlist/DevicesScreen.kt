@@ -25,12 +25,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
 import com.stambulo.caretrack.designtokens.CareTrackTokens
-import com.stambulo.caretrack.uilib.component.CtMetric
-import com.stambulo.caretrack.uilib.component.CtScreen
-import com.stambulo.caretrack.uilib.component.CtStateKind
-import com.stambulo.caretrack.uilib.component.CtStatePane
-import com.stambulo.caretrack.uilib.component.CtStatusIndicator
-import com.stambulo.caretrack.uilib.component.CtStatusTone
+import com.stambulo.caretrack.uilib.component.CareTrackMetric
+import com.stambulo.caretrack.uilib.component.CareTrackScreen
+import com.stambulo.caretrack.uilib.component.CareTrackStateKind
+import com.stambulo.caretrack.uilib.component.CareTrackStatePane
+import com.stambulo.caretrack.uilib.component.CareTrackStatusIndicator
+import com.stambulo.caretrack.uilib.component.CareTrackStatusTone
 
 @Composable
 fun DevicesScreen(
@@ -39,7 +39,7 @@ fun DevicesScreen(
     onDeviceClick: (String) -> Unit = {},
     onRetry: () -> Unit = {},
 ) {
-    CtScreen(modifier = modifier) {
+    CareTrackScreen(modifier = modifier) {
         LazyColumn(
             contentPadding =
                 PaddingValues(
@@ -77,28 +77,28 @@ private fun LazyListScope.devicesStateItems(
     when (state) {
         DevicesUiState.Loading ->
             item {
-                CtStatePane(
+                CareTrackStatePane(
                     title = stringResource(R.string.devices_loading_title),
                     message = stringResource(R.string.devices_loading_message),
-                    kind = CtStateKind.Loading,
+                    kind = CareTrackStateKind.Loading,
                 )
             }
 
         DevicesUiState.Empty ->
             item {
-                CtStatePane(
+                CareTrackStatePane(
                     title = stringResource(R.string.devices_empty_title),
                     message = stringResource(R.string.devices_empty_message),
-                    kind = CtStateKind.Empty,
+                    kind = CareTrackStateKind.Empty,
                 )
             }
 
         is DevicesUiState.Error ->
             item {
-                CtStatePane(
+                CareTrackStatePane(
                     title = stringResource(R.string.devices_error_title),
                     message = state.message ?: stringResource(R.string.devices_error_message),
-                    kind = CtStateKind.Error,
+                    kind = CareTrackStateKind.Error,
                     actionLabel = stringResource(R.string.retry),
                     onAction = onRetry,
                 )
@@ -114,7 +114,12 @@ private fun LazyListScope.devicesStateItems(
             ) { tracker ->
                 TrackerCard(
                     tracker = tracker,
-                    onClick = { onDeviceClick(tracker.deviceId) },
+                    onClick =
+                        if (tracker.isDetailsAvailable) {
+                            { onDeviceClick(tracker.deviceId) }
+                        } else {
+                            null
+                        },
                 )
             }
         }
@@ -134,9 +139,9 @@ private fun BackendUnavailableBanner(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        CtStatusIndicator(
+        CareTrackStatusIndicator(
             label = stringResource(R.string.backend_unavailable),
-            tone = CtStatusTone.Negative,
+            tone = CareTrackStatusTone.Negative,
         )
     }
 }
@@ -179,24 +184,24 @@ private fun DevicesSummaryCard(summary: DevicesSummary) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CtMetric(
+            CareTrackMetric(
                 value = summary.total.toString(),
                 label = stringResource(R.string.devices_total),
                 modifier = Modifier.weight(1f),
             )
             SummaryDivider()
-            CtMetric(
+            CareTrackMetric(
                 value = summary.online.toString(),
                 label = stringResource(R.string.devices_online),
                 modifier = Modifier.weight(1f).padding(start = CareTrackTokens.spacing.large),
-                tone = CtStatusTone.Positive,
+                tone = CareTrackStatusTone.Positive,
             )
             SummaryDivider()
-            CtMetric(
+            CareTrackMetric(
                 value = summary.notOnline.toString(),
                 label = stringResource(R.string.devices_not_online),
                 modifier = Modifier.weight(1f).padding(start = CareTrackTokens.spacing.large),
-                tone = CtStatusTone.Negative,
+                tone = CareTrackStatusTone.Negative,
             )
         }
     }

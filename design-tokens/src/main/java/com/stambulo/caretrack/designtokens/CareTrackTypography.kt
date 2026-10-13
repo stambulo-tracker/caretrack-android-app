@@ -9,10 +9,10 @@ import androidx.compose.ui.unit.sp
 
 val InterFontFamily =
     FontFamily(
-        Font(R.font.ct_inter_variable, weight = FontWeight.Normal),
-        Font(R.font.ct_inter_variable, weight = FontWeight.Medium),
-        Font(R.font.ct_inter_variable, weight = FontWeight.SemiBold),
-        Font(R.font.ct_inter_variable, weight = FontWeight.Bold),
+        Font(R.font.caretrack_inter_variable, weight = FontWeight.Normal),
+        Font(R.font.caretrack_inter_variable, weight = FontWeight.Medium),
+        Font(R.font.caretrack_inter_variable, weight = FontWeight.SemiBold),
+        Font(R.font.caretrack_inter_variable, weight = FontWeight.Bold),
     )
 
 @Immutable

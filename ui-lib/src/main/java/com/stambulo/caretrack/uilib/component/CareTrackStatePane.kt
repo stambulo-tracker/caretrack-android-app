@@ -18,22 +18,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 
-enum class CtStateKind {
+enum class CareTrackStateKind {
     Loading,
     Empty,
     Error,
 }
 
 @Composable
-fun CtStatePane(
+fun CareTrackStatePane(
     title: String,
     message: String,
-    kind: CtStateKind,
+    kind: CareTrackStateKind,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    CtSurfaceCard(modifier = modifier.fillMaxWidth()) {
+    CareTrackSurfaceCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier =
                 Modifier
@@ -42,7 +42,7 @@ fun CtStatePane(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (kind == CtStateKind.Loading) {
+            if (kind == CareTrackStateKind.Loading) {
                 CircularProgressIndicator(color = CareTrackTokens.colors.positive)
                 Spacer(Modifier.height(CareTrackTokens.spacing.large))
             }
@@ -59,14 +59,14 @@ fun CtStatePane(
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(CareTrackTokens.spacing.large))
-                CtPrimaryButton(text = actionLabel, onClick = onAction)
+                CareTrackPrimaryButton(text = actionLabel, onClick = onAction)
             }
         }
     }
 }
 
 @Composable
-fun CtPrimaryButton(
+fun CareTrackPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

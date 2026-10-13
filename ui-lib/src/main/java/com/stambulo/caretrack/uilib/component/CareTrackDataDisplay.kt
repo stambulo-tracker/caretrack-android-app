@@ -25,7 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 
-enum class CtStatusTone {
+enum class CareTrackStatusTone {
     Positive,
     Warning,
     Negative,
@@ -34,9 +34,9 @@ enum class CtStatusTone {
 }
 
 @Composable
-fun CtStatusIndicator(
+fun CareTrackStatusIndicator(
     label: String,
-    tone: CtStatusTone,
+    tone: CareTrackStatusTone,
     modifier: Modifier = Modifier,
 ) {
     val color = tone.color()
@@ -60,7 +60,7 @@ fun CtStatusIndicator(
 }
 
 @Composable
-fun CtInfoChip(
+fun CareTrackInfoChip(
     text: String,
     modifier: Modifier = Modifier,
     leadingContent: (@Composable () -> Unit)? = null,
@@ -91,14 +91,14 @@ fun CtInfoChip(
 }
 
 @Composable
-fun CtMetric(
+fun CareTrackMetric(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
-    tone: CtStatusTone = CtStatusTone.Neutral,
+    tone: CareTrackStatusTone = CareTrackStatusTone.Neutral,
 ) {
     val valueColor =
-        if (tone == CtStatusTone.Neutral) {
+        if (tone == CareTrackStatusTone.Neutral) {
             CareTrackTokens.colors.textPrimary
         } else {
             tone.color()
@@ -110,7 +110,7 @@ fun CtMetric(
 }
 
 @Composable
-fun CtDeviceIllustration(
+fun CareTrackDeviceIllustration(
     painter: Painter,
     contentDescription: String?,
     modifier: Modifier = Modifier,
@@ -137,11 +137,11 @@ fun CtDeviceIllustration(
 }
 
 @Composable
-private fun CtStatusTone.color(): Color =
+private fun CareTrackStatusTone.color(): Color =
     when (this) {
-        CtStatusTone.Positive -> CareTrackTokens.colors.positive
-        CtStatusTone.Warning -> CareTrackTokens.colors.warning
-        CtStatusTone.Negative -> CareTrackTokens.colors.negative
-        CtStatusTone.Neutral -> CareTrackTokens.colors.textMuted
-        CtStatusTone.Info -> CareTrackTokens.colors.info
+        CareTrackStatusTone.Positive -> CareTrackTokens.colors.positive
+        CareTrackStatusTone.Warning -> CareTrackTokens.colors.warning
+        CareTrackStatusTone.Negative -> CareTrackTokens.colors.negative
+        CareTrackStatusTone.Neutral -> CareTrackTokens.colors.textMuted
+        CareTrackStatusTone.Info -> CareTrackTokens.colors.info
     }
