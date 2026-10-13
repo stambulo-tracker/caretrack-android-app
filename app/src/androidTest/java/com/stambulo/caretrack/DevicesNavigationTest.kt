@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -60,6 +63,55 @@ class DevicesNavigationTest {
     }
 
     @Test
+    fun offlineDeviceDoesNotOpenDetailsAndHidesBatteryAndTrackingMode() {
+        val offlineDevice =
+            device(
+                id = "offline-id",
+                name = "Offline tracker",
+                battery = "24%",
+                connectionState = TrackerConnectionUiState.Offline,
+            )
+        state.value = DevicesUiState.Content(listOf(offlineDevice))
+        showRoute()
+
+        compose.onNodeWithTag("tracker-card-offline-id").assertHasNoClickAction()
+        compose.onNodeWithText("Offline tracker").assertIsDisplayed()
+        compose.onNodeWithText("Офлайн").assertIsDisplayed()
+        compose.onNodeWithText("Заряд: 24%").assertDoesNotExist()
+        compose.onNodeWithText("Режим: PRECISE").assertDoesNotExist()
+    }
+
+    @Test
+    fun statusChangeUpdatesCardAvailabilityAndVisibleData() {
+        showRoute()
+        compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
+        compose.onNodeWithText("Заряд: 78%").assertIsDisplayed()
+        compose.onNodeWithText("Режим: PRECISE").assertIsDisplayed()
+
+        compose.runOnIdle {
+            state.value =
+                DevicesUiState.Content(
+                    listOf(
+                        google.copy(
+                            connectionState = TrackerConnectionUiState.Offline,
+                            connectionLabel = "Офлайн",
+                        ),
+                    ),
+                )
+        }
+        compose.onNodeWithTag("tracker-card-google-id").assertHasNoClickAction()
+        compose.onNodeWithText("Заряд: 78%").assertDoesNotExist()
+        compose.onNodeWithText("Режим: PRECISE").assertDoesNotExist()
+
+        compose.runOnIdle {
+            state.value = DevicesUiState.Content(listOf(google))
+        }
+        compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
+        compose.onNodeWithText("Заряд: 78%").assertIsDisplayed()
+        compose.onNodeWithText("Режим: PRECISE").assertIsDisplayed()
+    }
+
+    @Test
     fun disappearedDeviceShowsMissingStateAndCanReturn() {
         showRoute()
         compose.onNodeWithText("Google").performClick()
@@ -93,11 +145,17 @@ class DevicesNavigationTest {
         id: String,
         name: String,
         battery: String,
+        connectionState: TrackerConnectionUiState = TrackerConnectionUiState.Online,
     ) = TrackerListItemUiModel(
         deviceId = id,
         name = name,
-        connectionState = TrackerConnectionUiState.Online,
-        connectionLabel = "Онлайн",
+        connectionState = connectionState,
+        connectionLabel =
+            when (connectionState) {
+                TrackerConnectionUiState.Online -> "Онлайн"
+                TrackerConnectionUiState.ConnectionLost -> "Связь потеряна"
+                TrackerConnectionUiState.Offline -> "Офлайн"
+            },
         lastSeenLabel = "Нет данных",
         batteryLabel = battery,
         trackingModeLabel = "PRECISE",

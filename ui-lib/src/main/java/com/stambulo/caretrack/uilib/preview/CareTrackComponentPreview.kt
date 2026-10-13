@@ -12,19 +12,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.stambulo.caretrack.designtokens.CareTrackTokens
-import com.stambulo.caretrack.uilib.component.CtInfoChip
-import com.stambulo.caretrack.uilib.component.CtMetric
-import com.stambulo.caretrack.uilib.component.CtScreen
-import com.stambulo.caretrack.uilib.component.CtStateKind
-import com.stambulo.caretrack.uilib.component.CtStatePane
-import com.stambulo.caretrack.uilib.component.CtStatusIndicator
-import com.stambulo.caretrack.uilib.component.CtStatusTone
-import com.stambulo.caretrack.uilib.component.CtSurfaceCard
+import com.stambulo.caretrack.uilib.component.CareTrackInfoChip
+import com.stambulo.caretrack.uilib.component.CareTrackMetric
+import com.stambulo.caretrack.uilib.component.CareTrackScreen
+import com.stambulo.caretrack.uilib.component.CareTrackStateKind
+import com.stambulo.caretrack.uilib.component.CareTrackStatePane
+import com.stambulo.caretrack.uilib.component.CareTrackStatusIndicator
+import com.stambulo.caretrack.uilib.component.CareTrackStatusTone
+import com.stambulo.caretrack.uilib.component.CareTrackSurfaceCard
 import com.stambulo.caretrack.uilib.theme.CareTrackTheme
 
 @Composable
 private fun ComponentCatalog() {
-    CtScreen {
+    CareTrackScreen {
         Column(
             modifier = Modifier.padding(CareTrackTokens.spacing.extraLarge),
             verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large),
@@ -34,32 +34,32 @@ private fun ComponentCatalog() {
                 style = CareTrackTokens.typography.screenTitle,
                 color = CareTrackTokens.colors.textPrimary,
             )
-            CtSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+            CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(CareTrackTokens.spacing.large),
                     verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.medium),
                 ) {
-                    CtStatusIndicator("Онлайн", CtStatusTone.Positive)
-                    CtStatusIndicator("Связь потеряна", CtStatusTone.Warning)
-                    CtStatusIndicator("Офлайн", CtStatusTone.Negative)
+                    CareTrackStatusIndicator("Онлайн", CareTrackStatusTone.Positive)
+                    CareTrackStatusIndicator("Связь потеряна", CareTrackStatusTone.Warning)
+                    CareTrackStatusIndicator("Офлайн", CareTrackStatusTone.Negative)
                     Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small)) {
-                        CtInfoChip("Заряд: 78%")
-                        CtInfoChip("Режим: PRECISE")
+                        CareTrackInfoChip("Заряд: 78%")
+                        CareTrackInfoChip("Режим: PRECISE")
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        CtMetric("3", "устройства")
-                        CtMetric("2", "онлайн", tone = CtStatusTone.Positive)
-                        CtMetric("1", "не в сети", tone = CtStatusTone.Negative)
+                        CareTrackMetric("3", "устройства")
+                        CareTrackMetric("2", "онлайн", tone = CareTrackStatusTone.Positive)
+                        CareTrackMetric("1", "не в сети", tone = CareTrackStatusTone.Negative)
                     }
                 }
             }
-            CtStatePane(
+            CareTrackStatePane(
                 title = "Устройства не найдены",
                 message = "Подключённые Tracker появятся здесь",
-                kind = CtStateKind.Empty,
+                kind = CareTrackStateKind.Empty,
             )
         }
     }
