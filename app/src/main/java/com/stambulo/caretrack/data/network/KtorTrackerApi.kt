@@ -1,12 +1,15 @@
 package com.stambulo.caretrack.data.network
 
+import com.stambulo.caretrack.data.repository.TrackingMode
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
+import io.ktor.client.request.post
 import io.ktor.client.request.url
+import io.ktor.http.appendPathSegments
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -14,11 +17,25 @@ interface TrackerApi {
     suspend fun getTrackers(): List<TrackerDto>
 
     suspend fun checkHealth()
+
+    suspend fun sendTrackingMode(
+        deviceId: String,
+        mode: TrackingMode,
+    )
 }
 
 class KtorTrackerApi(
     private val client: HttpClient,
 ) : TrackerApi {
+    override suspend fun sendTrackingMode(
+        deviceId: String,
+        mode: TrackingMode,
+    ) {
+        client.post {
+            url { appendPathSegments("trackers", deviceId, "command", mode.command) }
+        }
+    }
+
     override suspend fun getTrackers(): List<TrackerDto> = client.get("trackers").body()
 
     override suspend fun checkHealth() {

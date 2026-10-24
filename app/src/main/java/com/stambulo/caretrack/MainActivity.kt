@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     onRetry = devicesViewModel::retry,
                     onRefresh = devicesViewModel::refresh,
+                    modeCommands = devicesViewModel.modeCommands.collectAsState().value,
+                    onTrackingModeChange = devicesViewModel::changeTrackingMode,
                 )
             }
         }

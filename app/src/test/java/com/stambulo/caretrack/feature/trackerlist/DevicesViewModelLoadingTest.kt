@@ -77,6 +77,11 @@ class DevicesViewModelLoadingTest {
     private class DeferredTrackerRepository(
         vararg responses: CompletableDeferred<Result<List<Tracker>>>,
     ) : TrackerRepository {
+        override suspend fun sendTrackingMode(
+            deviceId: String,
+            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+        ): Result<Unit> = error("Unexpected command")
+
         private val responses = responses.iterator()
 
         override suspend fun getTrackers(): Result<List<Tracker>> = responses.next().await()
