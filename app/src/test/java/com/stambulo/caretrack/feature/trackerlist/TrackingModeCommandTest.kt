@@ -24,6 +24,7 @@ class TrackingModeCommandTest {
             model.changeTrackingMode("device", TrackingMode.COARSE)
             runCurrent()
             assertEquals(1, repository.commands)
+            assertEquals(listOf("observed", "command"), repository.events)
             assertEquals(ModeCommandPhase.Waiting, model.modeCommands.value["device"]?.phase)
             assertEquals(
                 "IDLE",
@@ -74,6 +75,13 @@ class TrackingModeCommandTest {
     }
 
     private class CommandRepository : TrackerRepository {
+        val events = mutableListOf<String>()
+
+        override suspend fun markObserved(deviceId: String): Result<Unit> {
+            events += "observed"
+            return Result.success(Unit)
+        }
+
         var mode = "IDLE"
         var commands = 0
         var fail = false
@@ -90,6 +98,7 @@ class TrackingModeCommandTest {
             mode: TrackingMode,
         ): Result<Unit> {
             commands++
+            events += "command"
             return if (fail) Result.failure(IllegalStateException("network")) else Result.success(Unit)
         }
     }

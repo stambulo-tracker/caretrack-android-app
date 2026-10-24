@@ -77,6 +77,8 @@ class DevicesViewModelLoadingTest {
     private class DeferredTrackerRepository(
         vararg responses: CompletableDeferred<Result<List<Tracker>>>,
     ) : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
         override suspend fun sendTrackingMode(
             deviceId: String,
             mode: com.stambulo.caretrack.data.repository.TrackingMode,

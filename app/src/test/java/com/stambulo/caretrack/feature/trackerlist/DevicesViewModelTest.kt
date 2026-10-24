@@ -222,6 +222,8 @@ class DevicesViewModelTest {
     private class FakeRepository(
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
         override suspend fun sendTrackingMode(
             deviceId: String,
             mode: com.stambulo.caretrack.data.repository.TrackingMode,
@@ -243,6 +245,8 @@ class DevicesViewModelTest {
         private val first: CompletableDeferred<Result<List<Tracker>>>,
         private val second: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
         override suspend fun sendTrackingMode(
             deviceId: String,
             mode: com.stambulo.caretrack.data.repository.TrackingMode,

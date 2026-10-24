@@ -94,6 +94,8 @@ class DevicesPollingTest {
     }
 
     private class PollingRepository : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
         override suspend fun sendTrackingMode(
             deviceId: String,
             mode: com.stambulo.caretrack.data.repository.TrackingMode,

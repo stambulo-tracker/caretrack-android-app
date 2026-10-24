@@ -131,6 +131,7 @@ class DevicesNavigationTest {
     @Test
     fun trackingModesSendSelectedDeviceAndWaitForConfirmation() {
         var sent: Pair<String, TrackingMode>? = null
+        var observedDevice: String? = null
         val commands = mutableStateOf<Map<String, ModeCommandState>>(emptyMap())
         compose.setContent {
             CareTrackTheme {
@@ -138,6 +139,7 @@ class DevicesNavigationTest {
                     state = state.value,
                     onRetry = {},
                     modeCommands = commands.value,
+                    onObservedDeviceChange = { observedDevice = it },
                     onTrackingModeChange = { id, mode ->
                         sent = id to mode
                         commands.value = mapOf(id to ModeCommandState(mode, ModeCommandPhase.Waiting))
@@ -146,6 +148,7 @@ class DevicesNavigationTest {
             }
         }
         compose.onNodeWithText("Google").performClick()
+        compose.runOnIdle { assertEquals("google-id", observedDevice) }
         compose.onNodeWithContentDescription("COARSE").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("google-id" to TrackingMode.COARSE, sent) }
         compose.onNodeWithContentDescription("PRECISE").assertIsSelected()
@@ -156,6 +159,8 @@ class DevicesNavigationTest {
         }
         compose.onNodeWithContentDescription("COARSE").assertIsSelected()
         compose.onNodeWithContentDescription("IDLE").assertHasClickAction()
+        compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(null, observedDevice) }
     }
 
     private fun showRoute() {

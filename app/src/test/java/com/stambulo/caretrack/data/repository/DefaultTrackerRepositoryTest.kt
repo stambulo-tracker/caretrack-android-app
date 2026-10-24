@@ -39,6 +39,8 @@ class DefaultTrackerRepositoryTest {
             val repository =
                 DefaultTrackerRepository(
                     object : TrackerApi {
+                        override suspend fun markObserved(deviceId: String) = Unit
+
                         override suspend fun sendTrackingMode(
                             deviceId: String,
                             mode: com.stambulo.caretrack.data.repository.TrackingMode,
@@ -95,6 +97,8 @@ class DefaultTrackerRepositoryTest {
             val repository =
                 DefaultTrackerRepository(
                     object : TrackerApi {
+                        override suspend fun markObserved(deviceId: String) = Unit
+
                         override suspend fun sendTrackingMode(
                             deviceId: String,
                             mode: com.stambulo.caretrack.data.repository.TrackingMode,
@@ -112,6 +116,8 @@ class DefaultTrackerRepositoryTest {
     private class FakeTrackerApi(
         private val trackers: List<TrackerDto>,
     ) : TrackerApi {
+        override suspend fun markObserved(deviceId: String) = Unit
+
         override suspend fun sendTrackingMode(
             deviceId: String,
             mode: com.stambulo.caretrack.data.repository.TrackingMode,

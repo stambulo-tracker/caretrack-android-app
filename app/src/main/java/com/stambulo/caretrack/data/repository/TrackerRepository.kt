@@ -18,6 +18,8 @@ interface TrackerRepository {
 
     suspend fun checkHealth(): Result<Unit>
 
+    suspend fun markObserved(deviceId: String): Result<Unit>
+
     suspend fun sendTrackingMode(
         deviceId: String,
         mode: TrackingMode,
@@ -27,6 +29,17 @@ interface TrackerRepository {
 class DefaultTrackerRepository(
     private val api: TrackerApi,
 ) : TrackerRepository {
+    @Suppress("TooGenericExceptionCaught")
+    override suspend fun markObserved(deviceId: String): Result<Unit> =
+        try {
+            api.markObserved(deviceId)
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
     @Suppress("TooGenericExceptionCaught")
     override suspend fun sendTrackingMode(
         deviceId: String,

@@ -38,6 +38,23 @@ class DevicesViewModel(
     private var refreshJob: Job? = null
     private val _modeCommands = MutableStateFlow<Map<String, ModeCommandState>>(emptyMap())
     val modeCommands = _modeCommands.asStateFlow()
+    private var observedDeviceId: String? = null
+    private var observationJob: Job? = null
+    private var isForeground = true
+
+    fun observeDevice(deviceId: String?) {
+        observedDeviceId = deviceId
+        observationJob?.cancel()
+        observationJob = null
+        if (deviceId == null || !isForeground) return
+        observationJob =
+            viewModelScope.launch {
+                while (isActive) {
+                    repository.markObserved(deviceId)
+                    delay(OBSERVATION_INTERVAL_MS)
+                }
+            }
+    }
 
     @Suppress("TooGenericExceptionCaught")
     fun changeTrackingMode(
@@ -52,6 +69,8 @@ class DevicesViewModel(
             try {
                 val confirmed =
                     withTimeoutOrNull(COMMAND_TIMEOUT_MS) {
+                        // Renew observation before enabling tracking to avoid Safety STOP using an old lease.
+                        repository.markObserved(deviceId).getOrThrow()
                         repository.sendTrackingMode(deviceId, mode).getOrThrow()
                         setModeCommand(deviceId, mode, ModeCommandPhase.Waiting)
                         var matched = false
@@ -90,10 +109,15 @@ class DevicesViewModel(
     }
 
     fun onStart() {
+        isForeground = true
+        observeDevice(observedDeviceId)
         startPolling()
     }
 
     fun onStop() {
+        isForeground = false
+        observationJob?.cancel()
+        observationJob = null
         stopPolling()
     }
 
@@ -247,6 +271,7 @@ private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 private const val POLLING_INTERVAL_MS = 12_000L
 private const val COMMAND_POLL_MS = 3_000L
 private const val COMMAND_TIMEOUT_MS = 90_000L
+private const val OBSERVATION_INTERVAL_MS = 30_000L
 
 private fun String?.toConnectionState(): TrackerConnectionUiState =
     when (this?.uppercase()) {

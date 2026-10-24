@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
                     onRefresh = devicesViewModel::refresh,
                     modeCommands = devicesViewModel.modeCommands.collectAsState().value,
                     onTrackingModeChange = devicesViewModel::changeTrackingMode,
+                    onObservedDeviceChange = devicesViewModel::observeDevice,
                 )
             }
         }

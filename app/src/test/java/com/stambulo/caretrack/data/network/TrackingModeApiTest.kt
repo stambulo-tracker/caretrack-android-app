@@ -16,6 +16,23 @@ import org.junit.Test
 
 class TrackingModeApiTest {
     @Test
+    fun `observation posts to selected device`() =
+        runTest {
+            val engine =
+                MockEngine { request ->
+                    assertEquals(HttpMethod.Post, request.method)
+                    assertEquals("/trackers/phone%20one/observed", request.url.encodedPath)
+                    respond("{}", HttpStatusCode.OK)
+                }
+            val client = HttpClient(engine) { defaultRequest { url("https://example.com/") } }
+            try {
+                KtorTrackerApi(client).markObserved("phone one")
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun `posts all command types to the selected device`() =
         runTest {
             val paths = mutableListOf<String>()
@@ -59,6 +76,8 @@ class TrackingModeApiTest {
         runTest {
             val api =
                 object : TrackerApi {
+                    override suspend fun markObserved(deviceId: String) = Unit
+
                     override suspend fun getTrackers(): List<TrackerDto> = emptyList()
 
                     override suspend fun checkHealth() = Unit

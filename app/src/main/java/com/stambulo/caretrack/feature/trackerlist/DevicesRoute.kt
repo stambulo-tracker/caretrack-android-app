@@ -4,6 +4,7 @@ package com.stambulo.caretrack.feature.trackerlist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,9 +19,14 @@ fun DevicesRoute(
     onRefresh: () -> Unit = {},
     modeCommands: Map<String, ModeCommandState> = emptyMap(),
     onTrackingModeChange: (String, TrackingMode) -> Unit = { _, _ -> },
+    onObservedDeviceChange: (String?) -> Unit = {},
 ) {
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     val deviceId = selectedDeviceId
+    DisposableEffect(deviceId) {
+        onObservedDeviceChange(deviceId)
+        onDispose { onObservedDeviceChange(null) }
+    }
     BackHandler(enabled = deviceId != null) { selectedDeviceId = null }
     if (deviceId == null) {
         DevicesScreen(

@@ -18,6 +18,8 @@ interface TrackerApi {
 
     suspend fun checkHealth()
 
+    suspend fun markObserved(deviceId: String)
+
     suspend fun sendTrackingMode(
         deviceId: String,
         mode: TrackingMode,
@@ -27,6 +29,10 @@ interface TrackerApi {
 class KtorTrackerApi(
     private val client: HttpClient,
 ) : TrackerApi {
+    override suspend fun markObserved(deviceId: String) {
+        client.post { url { appendPathSegments("trackers", deviceId, "observed") } }
+    }
+
     override suspend fun sendTrackingMode(
         deviceId: String,
         mode: TrackingMode,
