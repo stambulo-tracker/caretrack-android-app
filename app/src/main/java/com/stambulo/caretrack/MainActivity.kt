@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
                     modeCommands = devicesViewModel.modeCommands.collectAsState().value,
                     onTrackingModeChange = devicesViewModel::changeTrackingMode,
                     onObservedDeviceChange = devicesViewModel::observeDevice,
+                    locationState = devicesViewModel.locationState.collectAsState().value,
+                    onLocationRetry = devicesViewModel::retryLocation,
                 )
             }
         }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
+import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
 
 @Composable
 fun DevicesRoute(
@@ -20,6 +21,8 @@ fun DevicesRoute(
     modeCommands: Map<String, ModeCommandState> = emptyMap(),
     onTrackingModeChange: (String, TrackingMode) -> Unit = { _, _ -> },
     onObservedDeviceChange: (String?) -> Unit = {},
+    locationState: DeviceLocationState = DeviceLocationState(),
+    onLocationRetry: () -> Unit = {},
 ) {
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     val deviceId = selectedDeviceId
@@ -43,6 +46,8 @@ fun DevicesRoute(
             onRetry = onRetry,
             modeCommand = modeCommands[deviceId],
             onTrackingModeChange = { onTrackingModeChange(deviceId, it) },
+            locationState = locationState.takeIf { it.deviceId == deviceId } ?: DeviceLocationState(deviceId),
+            onLocationRetry = onLocationRetry,
         )
     }
 }

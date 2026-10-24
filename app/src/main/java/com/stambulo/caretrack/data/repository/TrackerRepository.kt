@@ -16,6 +16,8 @@ data class Tracker(
 interface TrackerRepository {
     suspend fun getTrackers(): Result<List<Tracker>>
 
+    suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?>
+
     suspend fun checkHealth(): Result<Unit>
 
     suspend fun markObserved(deviceId: String): Result<Unit>
@@ -29,6 +31,16 @@ interface TrackerRepository {
 class DefaultTrackerRepository(
     private val api: TrackerApi,
 ) : TrackerRepository {
+    @Suppress("TooGenericExceptionCaught")
+    override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> =
+        try {
+            Result.success(api.getLocations(deviceId).latestLocationFor(deviceId))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
     @Suppress("TooGenericExceptionCaught")
     override suspend fun markObserved(deviceId: String): Result<Unit> =
         try {

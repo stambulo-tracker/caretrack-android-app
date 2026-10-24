@@ -1,5 +1,6 @@
 package com.stambulo.caretrack.feature.trackerlist
 
+import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import com.stambulo.caretrack.data.repository.TrackingMode
@@ -58,6 +59,8 @@ class DeviceObservationTest {
         }
 
     private class ObservationRepository : TrackerRepository {
+        override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
+
         val observed = mutableListOf<String>()
         var commands = 0
         var failObservation = false

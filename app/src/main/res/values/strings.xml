@@ -45,4 +45,20 @@
     <string name="mode_command_confirmed">%1$s ✓</string>
     <string name="mode_command_failed">Не удалось отправить %1$s. Выберите режим, чтобы повторить.</string>
     <string name="mode_command_timeout">Подтверждение %1$s не получено. Команда могла остаться в очереди. Обновляем фактический режим.</string>
+    <string name="location_title">Последняя геопозиция</string>
+    <string name="location_loading">Загружаем координаты…</string>
+    <string name="location_empty">Tracker ещё не передал координаты</string>
+    <string name="location_error">Не удалось загрузить геопозицию</string>
+    <string name="location_cached_error">Не удалось обновить. Показана ранее полученная позиция.</string>
+    <string name="location_coordinates">Координаты: %1$s</string>
+    <string name="location_timestamp">Время позиции: %1$s</string>
+    <string name="location_accuracy">Точность: ± %1$d м</string>
+    <string name="location_accuracy_unknown">Точность не передана</string>
+    <string name="location_fresh">Свежая позиция</string>
+    <string name="location_stale">Устаревшая позиция</string>
+    <string name="location_paused">Последняя позиция · IDLE</string>
+    <string name="location_future">Время позиции в будущем</string>
+    <string name="location_idle_note">В IDLE координаты не обновляются</string>
+    <string name="location_clock_note">Проверьте дату и время на Tracker</string>
+    <string name="location_freshness_note">Порог свежести для этого режима: %1$d мин.</string>
 </resources>

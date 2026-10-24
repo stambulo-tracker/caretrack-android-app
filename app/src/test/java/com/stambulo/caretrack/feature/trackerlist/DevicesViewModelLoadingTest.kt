@@ -1,5 +1,6 @@
 package com.stambulo.caretrack.feature.trackerlist
 
+import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -77,6 +78,8 @@ class DevicesViewModelLoadingTest {
     private class DeferredTrackerRepository(
         vararg responses: CompletableDeferred<Result<List<Tracker>>>,
     ) : TrackerRepository {
+        override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
+
         override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun sendTrackingMode(

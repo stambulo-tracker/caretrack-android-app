@@ -57,6 +57,8 @@ fun DeviceDetailsScreen(
     onRetry: () -> Unit,
     modeCommand: ModeCommandState? = null,
     onTrackingModeChange: (CommandMode) -> Unit = {},
+    locationState: DeviceLocationState = DeviceLocationState(deviceId),
+    onLocationRetry: () -> Unit = {},
 ) {
     val device = state.findDevice(deviceId)
     CareTrackScreen {
@@ -93,6 +95,7 @@ fun DeviceDetailsScreen(
                 item { UnavailableDevice(state, onRetry) }
             } else {
                 item { DeviceOverview(device) }
+                item { DeviceLocationCard(locationState, device.trackingModeLabel, onLocationRetry) }
                 item {
                     TrackingModes(
                         device.trackingModeLabel,
@@ -229,9 +232,8 @@ private fun DeviceOverview(device: TrackerListItemUiModel) {
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(stringResource(R.string.device_no_data), style = CareTrackTokens.typography.caption)
                     Text(device.batteryLabel, style = CareTrackTokens.typography.chip)
                 }
             }

@@ -1,5 +1,6 @@
 package com.stambulo.caretrack.data.repository
 
+import com.stambulo.caretrack.data.network.LocationDto
 import com.stambulo.caretrack.data.network.TrackerApi
 import com.stambulo.caretrack.data.network.TrackerDto
 import kotlinx.coroutines.runBlocking
@@ -39,6 +40,8 @@ class DefaultTrackerRepositoryTest {
             val repository =
                 DefaultTrackerRepository(
                     object : TrackerApi {
+                        override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
+
                         override suspend fun markObserved(deviceId: String) = Unit
 
                         override suspend fun sendTrackingMode(
@@ -97,6 +100,8 @@ class DefaultTrackerRepositoryTest {
             val repository =
                 DefaultTrackerRepository(
                     object : TrackerApi {
+                        override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
+
                         override suspend fun markObserved(deviceId: String) = Unit
 
                         override suspend fun sendTrackingMode(
@@ -116,6 +121,8 @@ class DefaultTrackerRepositoryTest {
     private class FakeTrackerApi(
         private val trackers: List<TrackerDto>,
     ) : TrackerApi {
+        override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
+
         override suspend fun markObserved(deviceId: String) = Unit
 
         override suspend fun sendTrackingMode(
