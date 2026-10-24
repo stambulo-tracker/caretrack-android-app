@@ -9,7 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.TrackingMode
+import com.stambulo.caretrack.feature.devicemap.DeviceMapScreen
+import com.stambulo.caretrack.feature.devicemap.DevicePositionMap
 import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
 
@@ -23,20 +27,37 @@ fun DevicesRoute(
     onObservedDeviceChange: (String?) -> Unit = {},
     locationState: DeviceLocationState = DeviceLocationState(),
     onLocationRetry: () -> Unit = {},
+    mapContent: @Composable (DeviceLocation, Modifier) -> Unit = { point, modifier ->
+        DevicePositionMap(point, modifier)
+    },
 ) {
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var mapOpen by rememberSaveable { mutableStateOf(false) }
     val deviceId = selectedDeviceId
     DisposableEffect(deviceId) {
         onObservedDeviceChange(deviceId)
         onDispose { onObservedDeviceChange(null) }
     }
-    BackHandler(enabled = deviceId != null) { selectedDeviceId = null }
+    BackHandler(enabled = deviceId != null) {
+        if (mapOpen) mapOpen = false else selectedDeviceId = null
+    }
     if (deviceId == null) {
         DevicesScreen(
             state = state,
-            onDeviceClick = { selectedDeviceId = it },
+            onDeviceClick = {
+                selectedDeviceId = it
+                mapOpen = false
+            },
             onRetry = onRetry,
             onRefresh = onRefresh,
+        )
+    } else if (mapOpen) {
+        DeviceMapScreen(
+            device = state.findDevice(deviceId),
+            locationState = locationState.takeIf { it.deviceId == deviceId } ?: DeviceLocationState(deviceId),
+            onBack = { mapOpen = false },
+            onRetry = onLocationRetry,
+            mapContent = mapContent,
         )
     } else {
         DeviceDetailsScreen(
@@ -48,6 +69,7 @@ fun DevicesRoute(
             onTrackingModeChange = { onTrackingModeChange(deviceId, it) },
             locationState = locationState.takeIf { it.deviceId == deviceId } ?: DeviceLocationState(deviceId),
             onLocationRetry = onLocationRetry,
+            onOpenMap = { mapOpen = true },
         )
     }
 }
