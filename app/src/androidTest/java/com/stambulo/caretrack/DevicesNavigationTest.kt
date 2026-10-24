@@ -88,6 +88,7 @@ class DevicesNavigationTest {
 
     @Test
     fun statusChangeUpdatesCardAvailabilityAndVisibleData() {
+        state.value = DevicesUiState.Content(listOf(google))
         showRoute()
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("Заряд: 78%").assertIsDisplayed()
