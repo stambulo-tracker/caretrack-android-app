@@ -61,4 +61,9 @@
     <string name="location_idle_note">В IDLE координаты не обновляются</string>
     <string name="location_clock_note">Проверьте дату и время на Tracker</string>
     <string name="location_freshness_note">Порог свежести для этого режима: %1$d мин.</string>
+    <string name="map_center">К позиции</string>
+    <string name="map_loading">Загружаем карту…</string>
+    <string name="map_error">Не удалось загрузить карту</string>
+    <string name="map_no_position">Карта появится, когда Tracker передаст координаты</string>
+    <string name="map_polar_position">Эта широта находится за пределами подложки карты</string>
 </resources>

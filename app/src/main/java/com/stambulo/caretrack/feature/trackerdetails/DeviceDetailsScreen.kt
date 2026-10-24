@@ -59,6 +59,7 @@ fun DeviceDetailsScreen(
     onTrackingModeChange: (CommandMode) -> Unit = {},
     locationState: DeviceLocationState = DeviceLocationState(deviceId),
     onLocationRetry: () -> Unit = {},
+    onOpenMap: () -> Unit = {},
 ) {
     val device = state.findDevice(deviceId)
     CareTrackScreen {
@@ -95,7 +96,7 @@ fun DeviceDetailsScreen(
                 item { UnavailableDevice(state, onRetry) }
             } else {
                 item { DeviceOverview(device) }
-                item { DeviceLocationCard(locationState, device.trackingModeLabel, onLocationRetry) }
+                item { DeviceLocationCard(locationState, device.trackingModeLabel, onLocationRetry, onOpenMap) }
                 item {
                     TrackingModes(
                         device.trackingModeLabel,
@@ -104,7 +105,7 @@ fun DeviceDetailsScreen(
                         onTrackingModeChange,
                     )
                 }
-                item { QuickActions() }
+                item { QuickActions(onOpenMap) }
                 item { Diagnostics() }
                 item {
                     Text(
@@ -115,13 +116,14 @@ fun DeviceDetailsScreen(
                 }
             }
         }
-        DetailsBottomNavigation(onBack, Modifier.align(Alignment.BottomCenter))
+        DetailsBottomNavigation(onBack, onOpenMap, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
 private fun DetailsBottomNavigation(
     onBack: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabs =
@@ -149,8 +151,8 @@ private fun DetailsBottomNavigation(
                             if (active) CareTrackTokens.colors.positiveContainer else CareTrackTokens.colors.surface,
                             RoundedCornerShape(18.dp),
                         ).then(
-                            if (active) {
-                                Modifier.clickable(role = Role.Button, onClick = onBack)
+                            if (index <= 1) {
+                                Modifier.clickable(role = Role.Button, onClick = if (active) onBack else onOpenMap)
                             } else {
                                 Modifier.semantics {
                                     disabled()
@@ -349,9 +351,9 @@ private fun TrackingModeOption(
 }
 
 @Composable
-private fun QuickActions() {
+private fun QuickActions(onOpenMap: () -> Unit) {
     DetailsSection(stringResource(R.string.device_quick_actions)) {
-        ActionRow("⌖", R.string.device_request_location, "◇", R.string.device_open_map)
+        ActionRow("⌖", R.string.device_request_location, "◇", R.string.device_open_map, onOpenMap)
         ActionRow("◷", R.string.device_history, "➤", R.string.device_send_command)
     }
 }
@@ -362,6 +364,7 @@ private fun ActionRow(
     leftLabel: Int,
     rightIcon: String,
     rightLabel: Int,
+    onRightClick: (() -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large)) {
         listOf(leftIcon to leftLabel, rightIcon to rightLabel).forEachIndexed { index, (icon, label) ->
@@ -375,10 +378,16 @@ private fun ActionRow(
                         .background(
                             background,
                             RoundedCornerShape(CareTrackTokens.radii.medium),
-                        ).semantics(mergeDescendants = true) {
-                            disabled()
-                            role = Role.Button
-                        }.padding(CareTrackTokens.spacing.medium),
+                        ).then(
+                            if (index == 1 && onRightClick != null) {
+                                Modifier.clickable(role = Role.Button, onClick = onRightClick)
+                            } else {
+                                Modifier.semantics(mergeDescendants = true) {
+                                    disabled()
+                                    role = Role.Button
+                                }
+                            },
+                        ).padding(CareTrackTokens.spacing.medium),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
             ) {

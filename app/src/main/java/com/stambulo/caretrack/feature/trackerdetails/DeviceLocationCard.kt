@@ -29,6 +29,7 @@ internal fun DeviceLocationCard(
     state: DeviceLocationState,
     mode: String,
     onRetry: () -> Unit,
+    onOpenMap: (() -> Unit)? = null,
 ) {
     CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -45,6 +46,9 @@ internal fun DeviceLocationCard(
                 Text(stringResource(R.string.location_empty), style = CareTrackTokens.typography.body)
             } else if (state.isLoading) {
                 Text(stringResource(R.string.location_loading), style = CareTrackTokens.typography.caption)
+            }
+            if (point != null && onOpenMap != null) {
+                TextButton(onClick = onOpenMap) { Text(stringResource(R.string.device_open_map)) }
             }
             if (state.hasError) {
                 Text(
