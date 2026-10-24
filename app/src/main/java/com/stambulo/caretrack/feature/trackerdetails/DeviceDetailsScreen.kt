@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
-import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
 import com.stambulo.caretrack.feature.trackerlist.ModeCommandState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
@@ -289,17 +288,7 @@ private fun TrackingModes(
                 color = CareTrackTokens.colors.textMuted,
             )
         }
-        command?.let {
-            val message =
-                when (it.phase) {
-                    ModeCommandPhase.Sending -> R.string.mode_command_sending
-                    ModeCommandPhase.Waiting -> R.string.mode_command_waiting
-                    ModeCommandPhase.Confirmed -> R.string.mode_command_confirmed
-                    ModeCommandPhase.Failed -> R.string.mode_command_failed
-                    ModeCommandPhase.TimedOut -> R.string.mode_command_timeout
-                }
-            Text(stringResource(message, it.mode.name), style = CareTrackTokens.typography.caption)
-        }
+        command?.let { ModeCommandStatus(it, currentMode) }
     }
 }
 
