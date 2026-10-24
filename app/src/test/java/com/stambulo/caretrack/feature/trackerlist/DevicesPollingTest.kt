@@ -47,15 +47,15 @@ class DevicesPollingTest {
                 advanceTimeBy(100)
                 runCurrent()
                 assertTrue(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.ConnectionLost, isDetailsAvailable = false)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
                 assertEquals(
-                    "Нет данных",
+                    "25%",
                     viewModel.uiState.value
                         .findDevice("google-id")
                         ?.batteryLabel,
                 )
                 assertEquals(
-                    "Нет данных",
+                    "PRECISE",
                     viewModel.uiState.value
                         .findDevice("google-id")
                         ?.trackingModeLabel,
@@ -65,7 +65,7 @@ class DevicesPollingTest {
                 advanceTimeBy(100)
                 runCurrent()
                 assertFalse(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.ConnectionLost, isDetailsAvailable = false)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
 
                 repository.available = true
                 repository.trackers = repository.trackers.map { it.copy(connectionStatus = "ONLINE") }

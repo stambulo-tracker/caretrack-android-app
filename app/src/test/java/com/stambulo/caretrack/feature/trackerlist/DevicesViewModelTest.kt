@@ -13,6 +13,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DevicesViewModelTest {
@@ -20,12 +24,12 @@ class DevicesViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `initial response shows only online devices`() =
+    fun `initial response includes recently offline devices`() =
         runTest(mainDispatcherRule.dispatcher) {
             val vm = DevicesViewModel(FakeRepository(Result.success(listOf(tracker("up"), tracker("down", "OFFLINE")))))
             try {
                 runCurrent()
-                assertEquals(listOf("up"), vm.visibleIds())
+                assertEquals(listOf("up", "down"), vm.visibleIds())
             } finally {
                 vm.onStop()
             }
@@ -38,14 +42,14 @@ class DevicesViewModelTest {
             val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-                repository.result = Result.success(listOf(tracker("a", "OFFLINE")))
+                repository.result = Result.success(listOf(tracker("a", "CONNECTION_LOST")))
                 vm.pollNowForTest()
                 runCurrent()
                 val lost = vm.visibleDevices().single()
                 assertEquals(TrackerConnectionUiState.ConnectionLost, lost.connectionState)
                 assertEquals("Связь потеряна", lost.connectionLabel)
                 assertFalse(lost.isDetailsAvailable)
-                assertEquals("Нет данных", lost.batteryLabel)
+                assertEquals("80%", lost.batteryLabel)
                 repository.result = Result.success(listOf(tracker("a")))
                 vm.pollNowForTest()
                 runCurrent()
@@ -57,13 +61,15 @@ class DevicesViewModelTest {
         }
 
     @Test
-    fun `initially offline device appears after becoming online`() =
+    fun `initially offline device remains visible and can recover`() =
         runTest(mainDispatcherRule.dispatcher) {
             val repository = FakeRepository(Result.success(listOf(tracker("a", "OFFLINE"))))
             val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-                assertTrue(vm.visibleIds().isEmpty())
+                assertEquals(listOf("a"), vm.visibleIds())
+                assertEquals(TrackerConnectionUiState.Offline, vm.visibleDevices().single().connectionState)
+                assertEquals("Офлайн", vm.visibleDevices().single().connectionLabel)
                 repository.result = Result.success(listOf(tracker("a")))
                 vm.pollNowForTest()
                 runCurrent()
@@ -74,7 +80,7 @@ class DevicesViewModelTest {
         }
 
     @Test
-    fun `successful refresh discards offline session history`() =
+    fun `successful refresh retains recently offline devices`() =
         runTest(mainDispatcherRule.dispatcher) {
             val repository = FakeRepository(Result.success(listOf(tracker("a"))))
             val vm = DevicesViewModel(repository)
@@ -86,7 +92,7 @@ class DevicesViewModelTest {
                 assertEquals(listOf("a", "b"), vm.visibleIds())
                 vm.refresh()
                 runCurrent()
-                assertEquals(listOf("b"), vm.visibleIds())
+                assertEquals(listOf("a", "b"), vm.visibleIds())
             } finally {
                 vm.onStop()
             }
@@ -205,10 +211,60 @@ class DevicesViewModelTest {
             }
         }
 
+    @Test
+    fun `three day cutoff applies on load polling and manual refresh`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val now = Instant.parse("2026-10-24T17:00:00Z")
+            val cutoff = now.minus(Duration.ofDays(3)).toEpochMilli()
+            val repository =
+                FakeRepository(
+                    Result.success(
+                        listOf(
+                            tracker("recent", "CONNECTION_LOST", cutoff + 1),
+                            tracker("boundary", "OFFLINE", cutoff),
+                            tracker("expired", "OFFLINE", cutoff - 1),
+                            tracker("expired-lost", "CONNECTION_LOST", cutoff - 1),
+                            tracker("unknown", "OFFLINE"),
+                            tracker("online", "ONLINE", cutoff - 1),
+                        ),
+                    ),
+                )
+            val clock =
+                object : Clock() {
+                    var current = now
+
+                    override fun instant(): Instant = current
+
+                    override fun getZone() = ZoneOffset.UTC
+
+                    override fun withZone(zone: java.time.ZoneId): Clock = Clock.fixed(current, zone)
+                }
+            val vm = DevicesViewModel(repository, clock = clock)
+            try {
+                runCurrent()
+                assertEquals(listOf("recent", "boundary", "unknown", "online"), vm.visibleIds())
+                clock.current = now.plusMillis(1)
+                vm.pollNowForTest()
+                runCurrent()
+                assertEquals(listOf("recent", "unknown", "online"), vm.visibleIds())
+                clock.current = now.plusMillis(2)
+                vm.refresh()
+                runCurrent()
+                assertEquals(listOf("unknown", "online"), vm.visibleIds())
+                repository.result = Result.success(emptyList())
+                vm.pollNowForTest()
+                runCurrent()
+                assertTrue(vm.visibleIds().isEmpty())
+            } finally {
+                vm.onStop()
+            }
+        }
+
     private fun tracker(
         id: String,
         status: String = "ONLINE",
-    ) = Tracker(id, id, "IDLE", status, null, 80)
+        lastSeenAt: Long? = null,
+    ) = Tracker(id, id, "IDLE", status, lastSeenAt, 80)
 
     private fun DevicesViewModel.visibleIds() = visibleDevices().map { it.deviceId }
 
