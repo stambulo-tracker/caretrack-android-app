@@ -82,8 +82,8 @@ class DevicesNavigationTest {
         compose.onNodeWithTag("tracker-card-offline-id").assertHasNoClickAction()
         compose.onNodeWithText("Offline tracker").assertIsDisplayed()
         compose.onNodeWithText("Офлайн").assertIsDisplayed()
-        compose.onNodeWithText("Заряд: 24%").assertDoesNotExist()
-        compose.onNodeWithText("Режим: PRECISE").assertDoesNotExist()
+        compose.onNodeWithText("24%").assertDoesNotExist()
+        compose.onNodeWithText("PRECISE · 30 сек").assertDoesNotExist()
     }
 
     @Test
@@ -91,8 +91,8 @@ class DevicesNavigationTest {
         state.value = DevicesUiState.Content(listOf(google))
         showRoute()
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
-        compose.onNodeWithText("Заряд: 78%").assertIsDisplayed()
-        compose.onNodeWithText("Режим: PRECISE").assertIsDisplayed()
+        compose.onNodeWithText("78%").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 30 сек").assertIsDisplayed()
 
         compose.runOnIdle {
             state.value =
@@ -106,15 +106,15 @@ class DevicesNavigationTest {
                 )
         }
         compose.onNodeWithTag("tracker-card-google-id").assertHasNoClickAction()
-        compose.onNodeWithText("Заряд: 78%").assertDoesNotExist()
-        compose.onNodeWithText("Режим: PRECISE").assertDoesNotExist()
+        compose.onNodeWithText("78%").assertDoesNotExist()
+        compose.onNodeWithText("PRECISE · 30 сек").assertDoesNotExist()
 
         compose.runOnIdle {
             state.value = DevicesUiState.Content(listOf(google))
         }
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
-        compose.onNodeWithText("Заряд: 78%").assertIsDisplayed()
-        compose.onNodeWithText("Режим: PRECISE").assertIsDisplayed()
+        compose.onNodeWithText("78%").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 30 сек").assertIsDisplayed()
     }
 
     @Test
