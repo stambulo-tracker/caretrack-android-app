@@ -1,5 +1,6 @@
 package com.stambulo.caretrack.feature.trackerlist
 
+import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -222,6 +223,8 @@ class DevicesViewModelTest {
     private class FakeRepository(
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
+
         override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun sendTrackingMode(
@@ -245,6 +248,8 @@ class DevicesViewModelTest {
         private val first: CompletableDeferred<Result<List<Tracker>>>,
         private val second: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
+
         override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun sendTrackingMode(

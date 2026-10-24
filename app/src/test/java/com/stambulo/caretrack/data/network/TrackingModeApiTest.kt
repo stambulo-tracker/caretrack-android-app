@@ -1,5 +1,6 @@
 package com.stambulo.caretrack.data.network
 
+import com.stambulo.caretrack.data.network.LocationDto
 import com.stambulo.caretrack.data.repository.DefaultTrackerRepository
 import com.stambulo.caretrack.data.repository.TrackingMode
 import io.ktor.client.HttpClient
@@ -76,6 +77,8 @@ class TrackingModeApiTest {
         runTest {
             val api =
                 object : TrackerApi {
+                    override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
+
                     override suspend fun markObserved(deviceId: String) = Unit
 
                     override suspend fun getTrackers(): List<TrackerDto> = emptyList()

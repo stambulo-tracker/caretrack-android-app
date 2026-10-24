@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import com.stambulo.caretrack.data.repository.TrackingMode
+import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,17 +42,53 @@ class DevicesViewModel(
     private var observedDeviceId: String? = null
     private var observationJob: Job? = null
     private var isForeground = true
+    private val _locationState = MutableStateFlow(DeviceLocationState())
+    val locationState = _locationState.asStateFlow()
+    private var locationJob: Job? = null
 
     fun observeDevice(deviceId: String?) {
+        if (deviceId != _locationState.value.deviceId) _locationState.value = DeviceLocationState(deviceId = deviceId)
         observedDeviceId = deviceId
+        locationJob?.cancel()
         observationJob?.cancel()
         observationJob = null
         if (deviceId == null || !isForeground) return
+        startLocationPolling(deviceId)
         observationJob =
             viewModelScope.launch {
                 while (isActive) {
                     repository.markObserved(deviceId)
                     delay(OBSERVATION_INTERVAL_MS)
+                }
+            }
+    }
+
+    fun retryLocation() {
+        val deviceId = observedDeviceId ?: return
+        if (isForeground) startLocationPolling(deviceId)
+    }
+
+    private fun startLocationPolling(deviceId: String) {
+        locationJob?.cancel()
+        locationJob =
+            viewModelScope.launch {
+                while (isActive) {
+                    _locationState.value = _locationState.value.copy(isLoading = true)
+                    val result = repository.getLatestLocation(deviceId)
+                    _locationState.value =
+                        result.fold(
+                            onSuccess = {
+                                DeviceLocationState(deviceId, it, isLoading = false, evaluatedAtMillis = clock.millis())
+                            },
+                            onFailure = {
+                                _locationState.value.copy(
+                                    isLoading = false,
+                                    hasError = true,
+                                    evaluatedAtMillis = clock.millis(),
+                                )
+                            },
+                        )
+                    delay(pollingIntervalMs)
                 }
             }
     }
@@ -119,6 +156,8 @@ class DevicesViewModel(
 
     fun onStop() {
         isForeground = false
+        locationJob?.cancel()
+        locationJob = null
         observationJob?.cancel()
         observationJob = null
         stopPolling()

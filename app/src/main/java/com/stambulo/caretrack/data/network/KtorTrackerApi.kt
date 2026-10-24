@@ -16,6 +16,8 @@ import kotlinx.serialization.json.Json
 interface TrackerApi {
     suspend fun getTrackers(): List<TrackerDto>
 
+    suspend fun getLocations(deviceId: String): List<LocationDto>
+
     suspend fun checkHealth()
 
     suspend fun markObserved(deviceId: String)
@@ -29,6 +31,9 @@ interface TrackerApi {
 class KtorTrackerApi(
     private val client: HttpClient,
 ) : TrackerApi {
+    override suspend fun getLocations(deviceId: String): List<LocationDto> =
+        client.get { url { appendPathSegments("locations", deviceId) } }.body()
+
     override suspend fun markObserved(deviceId: String) {
         client.post { url { appendPathSegments("trackers", deviceId, "observed") } }
     }
