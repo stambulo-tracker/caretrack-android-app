@@ -2,13 +2,13 @@
     <string name="app_name">CareTrack</string>
     <string name="devices_subtitle">Отслеживание устройств</string>
     <string name="devices_summary_title">Ваши устройства</string>
-    <string name="devices_total">устройства</string>
+    <string name="devices_total">отображается</string>
     <string name="devices_online">онлайн</string>
-    <string name="devices_not_online">не в сети</string>
+    <string name="devices_not_online">связь потеряна</string>
     <string name="devices_loading_title">Загружаем устройства</string>
     <string name="devices_loading_message">Получаем актуальные данные Tracker</string>
-    <string name="devices_empty_title">Устройства не найдены</string>
-    <string name="devices_empty_message">Подключённые Tracker появятся здесь</string>
+    <string name="devices_empty_title">Нет устройств онлайн</string>
+    <string name="devices_empty_message">Онлайн-устройства появятся здесь</string>
     <string name="devices_error_title">Не удалось загрузить устройства</string>
     <string name="devices_error_message">Проверьте подключение и попробуйте ещё раз</string>
     <string name="backend_unavailable">Сервер недоступен</string>

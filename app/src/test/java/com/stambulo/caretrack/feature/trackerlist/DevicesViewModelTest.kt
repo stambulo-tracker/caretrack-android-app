@@ -2,15 +2,16 @@ package com.stambulo.caretrack.feature.trackerlist
 
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DevicesViewModelTest {
@@ -18,155 +19,200 @@ class DevicesViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `loads tracker content and maps backend values for display`() =
+    fun `initial response shows only online devices`() =
         runTest(mainDispatcherRule.dispatcher) {
-            val now = Instant.parse("2026-09-12T12:00:00Z")
-            val viewModel =
-                DevicesViewModel(
-                    repository =
-                        FakeTrackerRepository(
-                            Result.success(
-                                listOf(
-                                    Tracker(
-                                        deviceId = "device-1",
-                                        name = "Tracker One",
-                                        trackingMode = "IDLE",
-                                        connectionStatus = "ONLINE",
-                                        lastSeenAt = now.minusSeconds(30 * 60).toEpochMilli(),
-                                        batteryLevel = 80,
-                                    ),
-                                ),
-                            ),
-                        ),
-                    clock = Clock.fixed(now, ZoneOffset.UTC),
-                )
-
+            val vm = DevicesViewModel(FakeRepository(Result.success(listOf(tracker("up"), tracker("down", "OFFLINE")))))
             try {
                 runCurrent()
-
-                assertEquals(
-                    DevicesUiState.Content(
-                        listOf(
-                            TrackerListItemUiModel(
-                                deviceId = "device-1",
-                                name = "Tracker One",
-                                connectionState = TrackerConnectionUiState.Online,
-                                connectionLabel = "Онлайн",
-                                lastSeenLabel = "Обновлено 30 мин. назад",
-                                batteryLabel = "80%",
-                                trackingModeLabel = "IDLE",
-                                illustration =
-                                    DeviceIllustration.entries[
-                                        ("device-1".hashCode() and Int.MAX_VALUE) %
-                                            DeviceIllustration.entries.size,
-                                    ],
-                            ),
-                        ),
-                    ),
-                    viewModel.uiState.value,
-                )
+                assertEquals(listOf("up"), vm.visibleIds())
             } finally {
-                viewModel.stopForTest()
+                vm.onStop()
             }
         }
 
     @Test
-    fun `emits empty state for an empty successful response`() =
+    fun `online device becomes connection lost and can recover`() =
         runTest(mainDispatcherRule.dispatcher) {
-            val viewModel = DevicesViewModel(FakeTrackerRepository(Result.success(emptyList())))
-
+            val repository = FakeRepository(Result.success(listOf(tracker("a"))))
+            val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-
-                assertEquals(DevicesUiState.Empty, viewModel.uiState.value)
+                repository.result = Result.success(listOf(tracker("a", "OFFLINE")))
+                vm.pollNowForTest()
+                runCurrent()
+                val lost = vm.visibleDevices().single()
+                assertEquals(TrackerConnectionUiState.ConnectionLost, lost.connectionState)
+                assertEquals("Связь потеряна", lost.connectionLabel)
+                assertFalse(lost.isDetailsAvailable)
+                assertEquals("Нет данных", lost.batteryLabel)
+                repository.result = Result.success(listOf(tracker("a")))
+                vm.pollNowForTest()
+                runCurrent()
+                assertEquals(TrackerConnectionUiState.Online, vm.visibleDevices().single().connectionState)
+                assertTrue(vm.visibleDevices().single().isDetailsAvailable)
             } finally {
-                viewModel.stopForTest()
+                vm.onStop()
             }
         }
 
     @Test
-    fun `emits error then reloads successfully after retry`() =
+    fun `initially offline device appears after becoming online`() =
         runTest(mainDispatcherRule.dispatcher) {
-            val repository =
-                FakeTrackerRepository(
-                    Result.failure(IllegalStateException("Network unavailable")),
-                )
-            val viewModel = DevicesViewModel(repository)
-
+            val repository = FakeRepository(Result.success(listOf(tracker("a", "OFFLINE"))))
+            val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-                assertEquals(DevicesUiState.Error(), viewModel.uiState.value)
-
-                repository.result =
-                    Result.success(
-                        listOf(Tracker("device-1", "Tracker", "IDLE", "OFFLINE", null, null)),
-                    )
-                viewModel.retry()
+                assertTrue(vm.visibleIds().isEmpty())
+                repository.result = Result.success(listOf(tracker("a")))
+                vm.pollNowForTest()
                 runCurrent()
+                assertEquals(listOf("a"), vm.visibleIds())
+            } finally {
+                vm.onStop()
+            }
+        }
 
+    @Test
+    fun `successful refresh discards offline session history`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val repository = FakeRepository(Result.success(listOf(tracker("a"))))
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                repository.result = Result.success(listOf(tracker("a", "OFFLINE"), tracker("b")))
+                vm.pollNowForTest()
+                runCurrent()
+                assertEquals(listOf("a", "b"), vm.visibleIds())
+                vm.refresh()
+                runCurrent()
+                assertEquals(listOf("b"), vm.visibleIds())
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
+    fun `failed refresh retains devices and connection history`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val repository = FakeRepository(Result.success(listOf(tracker("a"))))
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                repository.result = Result.failure(IllegalStateException("offline"))
+                vm.refresh()
+                runCurrent()
+                assertEquals(listOf("a"), vm.visibleIds())
+                assertTrue(vm.visibleDevices().single().isDetailsAvailable)
+                assertFalse((vm.uiState.value as DevicesUiState.Content).isBackendAvailable)
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
+    fun `backend failure does not change device status`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val repository = FakeRepository(Result.success(listOf(tracker("a"))))
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                repository.result = Result.failure(IllegalStateException("offline"))
+                vm.pollNowForTest()
+                runCurrent()
+                assertEquals(TrackerConnectionUiState.Online, vm.visibleDevices().single().connectionState)
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
+    fun `repeated polling does not duplicate devices`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val repository = FakeRepository(Result.success(listOf(tracker("a"))))
+            val vm = DevicesViewModel(repository, pollingIntervalMs = 12_000)
+            try {
+                runCurrent()
+                advanceTimeBy(36_000)
+                runCurrent()
+                assertEquals(listOf("a"), vm.visibleIds())
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
+    fun `empty list supports pull refresh`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val repository = FakeRepository(Result.success(emptyList()))
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                assertEquals(DevicesUiState.Empty(), vm.uiState.value)
+                repository.result = Result.success(listOf(tracker("a")))
+                vm.refresh()
+                runCurrent()
+                assertEquals(listOf("a"), vm.visibleIds())
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
+    fun `refresh waits for an in flight polling request and then replaces its result`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val pollingResponse = CompletableDeferred<Result<List<Tracker>>>()
+            val repository = QueuedRepository(pollingResponse, Result.success(listOf(tracker("new"))))
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                assertEquals(1, repository.calls)
+                vm.refresh()
+                runCurrent()
+                assertEquals(1, repository.calls)
+                pollingResponse.complete(Result.success(listOf(tracker("old"))))
+                runCurrent()
+                assertEquals(listOf("new"), vm.visibleIds())
                 assertEquals(2, repository.calls)
-                val state = viewModel.uiState.value as DevicesUiState.Content
-                assertEquals(TrackerConnectionUiState.Offline, state.devices.single().connectionState)
-                assertEquals(true, state.isBackendAvailable)
             } finally {
-                viewModel.stopForTest()
+                vm.onStop()
             }
         }
 
-    @Test
-    fun `uses unavailable labels for missing optional values and formats old last seen time`() =
-        runTest(mainDispatcherRule.dispatcher) {
-            val now = Instant.parse("2026-09-12T12:00:00Z")
-            val viewModel =
-                DevicesViewModel(
-                    repository =
-                        FakeTrackerRepository(
-                            Result.success(
-                                listOf(
-                                    Tracker(
-                                        "device-1",
-                                        null,
-                                        null,
-                                        null,
-                                        now.minusSeconds(24 * 60 * 60).toEpochMilli(),
-                                        null,
-                                    ),
-                                ),
-                            ),
-                        ),
-                    clock = Clock.fixed(now, ZoneOffset.UTC),
-                )
+    private fun tracker(
+        id: String,
+        status: String = "ONLINE",
+    ) = Tracker(id, id, "IDLE", status, null, 80)
 
-            try {
-                runCurrent()
+    private fun DevicesViewModel.visibleIds() = visibleDevices().map { it.deviceId }
 
-                val device = (viewModel.uiState.value as DevicesUiState.Content).devices.single()
-                assertEquals("device-1", device.name)
-                assertEquals(TrackerConnectionUiState.ConnectionLost, device.connectionState)
-                assertEquals("Нет данных", device.connectionLabel)
-                assertEquals("Нет данных", device.batteryLabel)
-                assertEquals("Нет данных", device.trackingModeLabel)
-                assertEquals("Был в сети 11 сент., 12:00", device.lastSeenLabel)
-            } finally {
-                viewModel.stopForTest()
-            }
-        }
+    private fun DevicesViewModel.visibleDevices(): List<TrackerListItemUiModel> =
+        (uiState.value as? DevicesUiState.Content)?.devices.orEmpty()
 
-    private fun DevicesViewModel.stopForTest() {
+    private fun DevicesViewModel.pollNowForTest() {
         onStop()
+        onStart()
     }
 
-    private class FakeTrackerRepository(
+    private class FakeRepository(
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun getTrackers() = result
+
+        override suspend fun checkHealth() = Result.success(Unit)
+    }
+
+    private class QueuedRepository(
+        private val first: CompletableDeferred<Result<List<Tracker>>>,
+        private val second: Result<List<Tracker>>,
+    ) : TrackerRepository {
         var calls = 0
-        var healthResult: Result<Unit> = Result.success(Unit)
 
-        override suspend fun getTrackers(): Result<List<Tracker>> {
-            calls += 1
-            return result
-        }
+        override suspend fun getTrackers(): Result<List<Tracker>> =
+            when (++calls) {
+                1 -> first.await()
+                else -> second
+            }
 
-        override suspend fun checkHealth(): Result<Unit> = healthResult
+        override suspend fun checkHealth() = Result.success(Unit)
     }
 }

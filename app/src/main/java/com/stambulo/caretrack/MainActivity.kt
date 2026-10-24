@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
                 DevicesRoute(
                     state = state,
                     onRetry = devicesViewModel::retry,
+                    onRefresh = devicesViewModel::refresh,
                 )
             }
         }

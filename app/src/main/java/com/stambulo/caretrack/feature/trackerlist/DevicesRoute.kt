@@ -14,6 +14,7 @@ import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 fun DevicesRoute(
     state: DevicesUiState,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit = {},
 ) {
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     val deviceId = selectedDeviceId
@@ -23,6 +24,7 @@ fun DevicesRoute(
             state = state,
             onDeviceClick = { selectedDeviceId = it },
             onRetry = onRetry,
+            onRefresh = onRefresh,
         )
     } else {
         DeviceDetailsScreen(

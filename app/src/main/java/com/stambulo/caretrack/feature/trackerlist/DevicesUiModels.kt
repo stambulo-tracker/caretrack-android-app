@@ -44,17 +44,24 @@ data class DevicesSummary(
 sealed interface DevicesUiState {
     val isBackendAvailable: Boolean get() = true
 
-    data object Loading : DevicesUiState
+    data class Loading(
+        val isRefreshing: Boolean = false,
+    ) : DevicesUiState
 
-    data object Empty : DevicesUiState
+    data class Empty(
+        override val isBackendAvailable: Boolean = true,
+        val isRefreshing: Boolean = false,
+    ) : DevicesUiState
 
     data class Error(
         val message: String? = null,
         override val isBackendAvailable: Boolean = false,
+        val isRefreshing: Boolean = false,
     ) : DevicesUiState
 
     data class Content(
         val devices: List<TrackerListItemUiModel>,
         override val isBackendAvailable: Boolean = true,
+        val isRefreshing: Boolean = false,
     ) : DevicesUiState
 }
