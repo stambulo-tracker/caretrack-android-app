@@ -60,7 +60,7 @@ private fun DevicesDarkPreview() {
 @Composable
 private fun DevicesLoadingPreview() {
     CareTrackTheme {
-        DevicesScreen(DevicesUiState.Loading)
+        DevicesScreen(DevicesUiState.Loading())
     }
 }
 
@@ -68,7 +68,7 @@ private fun DevicesLoadingPreview() {
 @Composable
 private fun DevicesEmptyPreview() {
     CareTrackTheme {
-        DevicesScreen(DevicesUiState.Empty)
+        DevicesScreen(DevicesUiState.Empty())
     }
 }
 

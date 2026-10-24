@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,41 +35,56 @@ import com.stambulo.caretrack.uilib.component.CareTrackStatusIndicator
 import com.stambulo.caretrack.uilib.component.CareTrackStatusTone
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun DevicesScreen(
     state: DevicesUiState,
     modifier: Modifier = Modifier,
     onDeviceClick: (String) -> Unit = {},
     onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {},
 ) {
     CareTrackScreen(modifier = modifier) {
-        LazyColumn(
-            contentPadding =
-                PaddingValues(
-                    start = CareTrackTokens.spacing.extraLarge,
-                    top = CareTrackTokens.spacing.large,
-                    end = CareTrackTokens.spacing.extraLarge,
-                    bottom = CareTrackTokens.spacing.extraLarge,
-                ),
-            verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.medium),
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing(),
+            onRefresh = onRefresh,
         ) {
-            item {
-                DevicesHeader()
-            }
-
-            if (!state.isBackendAvailable) {
+            LazyColumn(
+                contentPadding =
+                    PaddingValues(
+                        start = CareTrackTokens.spacing.extraLarge,
+                        top = CareTrackTokens.spacing.large,
+                        end = CareTrackTokens.spacing.extraLarge,
+                        bottom = CareTrackTokens.spacing.extraLarge,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.medium),
+            ) {
                 item {
-                    BackendUnavailableBanner()
+                    DevicesHeader()
                 }
-            }
 
-            devicesStateItems(
-                state = state,
-                onDeviceClick = onDeviceClick,
-                onRetry = onRetry,
-            )
+                if (!state.isBackendAvailable) {
+                    item {
+                        BackendUnavailableBanner()
+                    }
+                }
+
+                devicesStateItems(
+                    state = state,
+                    onDeviceClick = onDeviceClick,
+                    onRetry = onRetry,
+                )
+            }
         }
     }
 }
+
+private fun DevicesUiState.isRefreshing(): Boolean =
+    when (this) {
+        is DevicesUiState.Content -> isRefreshing
+        is DevicesUiState.Empty -> isRefreshing
+        is DevicesUiState.Error -> isRefreshing
+        is DevicesUiState.Loading -> isRefreshing
+    }
 
 private fun LazyListScope.devicesStateItems(
     state: DevicesUiState,
@@ -75,7 +92,7 @@ private fun LazyListScope.devicesStateItems(
     onRetry: () -> Unit,
 ) {
     when (state) {
-        DevicesUiState.Loading ->
+        is DevicesUiState.Loading ->
             item {
                 CareTrackStatePane(
                     title = stringResource(R.string.devices_loading_title),
@@ -84,7 +101,7 @@ private fun LazyListScope.devicesStateItems(
                 )
             }
 
-        DevicesUiState.Empty ->
+        is DevicesUiState.Empty ->
             item {
                 CareTrackStatePane(
                     title = stringResource(R.string.devices_empty_title),

@@ -22,7 +22,7 @@ class DevicesViewModelLoadingTest {
             val viewModel = DevicesViewModel(DeferredTrackerRepository(response))
 
             runCurrent()
-            assertEquals(DevicesUiState.Loading, viewModel.uiState.value)
+            assertEquals(DevicesUiState.Loading(), viewModel.uiState.value)
 
             response.complete(Result.success(listOf(tracker("first-device"))))
             runCurrent()
@@ -47,13 +47,16 @@ class DevicesViewModelLoadingTest {
 
             viewModel.retry()
             runCurrent()
-            assertEquals(DevicesUiState.Loading, viewModel.uiState.value)
+            try {
+                assertEquals("first-device", viewModel.contentDeviceId())
 
-            retryResponse.complete(Result.success(listOf(tracker("updated-device"))))
-            runCurrent()
+                retryResponse.complete(Result.success(listOf(tracker("updated-device"))))
+                runCurrent()
 
-            assertEquals("updated-device", viewModel.contentDeviceId())
-            viewModel.onStop()
+                assertEquals("updated-device", viewModel.contentDeviceId())
+            } finally {
+                viewModel.onStop()
+            }
         }
 
     private fun tracker(deviceId: String) =

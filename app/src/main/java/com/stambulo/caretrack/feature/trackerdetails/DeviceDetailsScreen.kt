@@ -160,7 +160,7 @@ private fun UnavailableDevice(
     onRetry: () -> Unit,
 ) {
     when (state) {
-        DevicesUiState.Loading ->
+        is DevicesUiState.Loading ->
             CareTrackStatePane(
                 title = stringResource(R.string.devices_loading_title),
                 message = stringResource(R.string.devices_loading_message),

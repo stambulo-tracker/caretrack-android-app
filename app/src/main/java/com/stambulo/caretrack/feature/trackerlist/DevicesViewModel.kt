@@ -12,22 +12,27 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@Suppress("TooManyFunctions")
 class DevicesViewModel(
     private val repository: TrackerRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val pollingIntervalMs: Long = POLLING_INTERVAL_MS,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow<DevicesUiState>(DevicesUiState.Loading)
+    private val _uiState = MutableStateFlow<DevicesUiState>(DevicesUiState.Loading())
     val uiState: StateFlow<DevicesUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
-    private var isSyncing = false
+    private val requestMutex = Mutex()
+    private val sessionDevices = linkedMapOf<String, TrackerListItemUiModel>()
+    private var hasLoadedSession = false
+    private var refreshJob: Job? = null
 
     init {
         onStart()
@@ -42,16 +47,22 @@ class DevicesViewModel(
     }
 
     fun retry() {
-        _uiState.value = DevicesUiState.Loading
-        syncNow()
+        if (!hasLoadedSession) _uiState.value = DevicesUiState.Loading()
+        viewModelScope.launch { performSync(isManualRefresh = false) }
+    }
+
+    fun refresh() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch { performSync(isManualRefresh = true) }
     }
 
     private fun startPolling() {
+        if (pollingJob?.isActive == true) return
         pollingJob?.cancel()
         pollingJob =
             viewModelScope.launch {
                 while (isActive) {
-                    performSync()
+                    if (refreshJob?.isActive != true) performSync(isManualRefresh = false)
                     delay(pollingIntervalMs)
                 }
             }
@@ -62,53 +73,85 @@ class DevicesViewModel(
         pollingJob = null
     }
 
-    private fun syncNow() {
-        viewModelScope.launch {
-            performSync()
+    private suspend fun performSync(isManualRefresh: Boolean) {
+        var locked = false
+        try {
+            if (isManualRefresh) {
+                setRefreshing(true)
+                requestMutex.lock()
+                locked = true
+            } else {
+                locked = requestMutex.tryLock()
+                if (!locked) return
+            }
+            // The list endpoint checks the data path itself; /health alone cannot validate it.
+            repository.getTrackers().fold(
+                onSuccess = { trackers ->
+                    if (isManualRefresh || !hasLoadedSession) {
+                        sessionDevices.clear()
+                        trackers
+                            .filter { it.connectionStatus.isOnline() }
+                            .forEach { sessionDevices[it.deviceId] = toUiModel(it) }
+                        hasLoadedSession = true
+                    } else {
+                        val returnedIds = trackers.mapTo(mutableSetOf()) { it.deviceId }
+                        sessionDevices.keys.retainAll(returnedIds)
+                        trackers.forEach { tracker ->
+                            val existing = sessionDevices[tracker.deviceId]
+                            if (tracker.connectionStatus.isOnline()) {
+                                sessionDevices[tracker.deviceId] = toUiModel(tracker)
+                            } else if (existing != null && tracker.connectionStatus.isOffline()) {
+                                sessionDevices[tracker.deviceId] =
+                                    toUiModel(tracker).copy(
+                                        connectionState = TrackerConnectionUiState.ConnectionLost,
+                                        connectionLabel = "Связь потеряна",
+                                        batteryLabel = "Нет данных",
+                                        trackingModeLabel = "Нет данных",
+                                    )
+                            }
+                        }
+                    }
+                    publishContent(isBackendAvailable = true)
+                },
+                onFailure = { publishBackendError() },
+            )
+        } finally {
+            if (isManualRefresh) setRefreshing(false)
+            if (locked) requestMutex.unlock()
         }
     }
 
-    private suspend fun performSync() {
-        if (isSyncing) return
-        isSyncing = true
-        try {
-            val isHealthOk = repository.checkHealth().isSuccess
-            if (!isHealthOk) {
-                val currentState = _uiState.value
-                _uiState.value =
-                    if (currentState is DevicesUiState.Content) {
-                        currentState.copy(isBackendAvailable = false)
-                    } else {
-                        DevicesUiState.Error(isBackendAvailable = false)
-                    }
-                return
+    private fun setRefreshing(isRefreshing: Boolean) {
+        _uiState.value =
+            when (val current = _uiState.value) {
+                is DevicesUiState.Content -> current.copy(isRefreshing = isRefreshing)
+                is DevicesUiState.Empty -> current.copy(isRefreshing = isRefreshing)
+                is DevicesUiState.Error -> current.copy(isRefreshing = isRefreshing)
+                is DevicesUiState.Loading -> current.copy(isRefreshing = isRefreshing)
             }
+    }
 
-            repository.getTrackers().fold(
-                onSuccess = { trackers ->
-                    if (trackers.isEmpty()) {
-                        _uiState.value = DevicesUiState.Empty
-                    } else {
-                        _uiState.value =
-                            DevicesUiState.Content(
-                                devices = trackers.map(::toUiModel),
-                                isBackendAvailable = true,
-                            )
-                    }
-                },
-                onFailure = {
-                    val currentState = _uiState.value
-                    _uiState.value =
-                        if (currentState is DevicesUiState.Content) {
-                            currentState.copy(isBackendAvailable = false)
-                        } else {
-                            DevicesUiState.Error(isBackendAvailable = false)
-                        }
-                },
-            )
-        } finally {
-            isSyncing = false
-        }
+    private fun publishContent(isBackendAvailable: Boolean) {
+        val isRefreshing = _uiState.value.isRefreshing
+        _uiState.value =
+            if (sessionDevices.isEmpty()) {
+                DevicesUiState.Empty(isBackendAvailable = isBackendAvailable, isRefreshing = isRefreshing)
+            } else {
+                DevicesUiState.Content(
+                    devices = sessionDevices.values.toList(),
+                    isBackendAvailable = isBackendAvailable,
+                    isRefreshing = isRefreshing,
+                )
+            }
+    }
+
+    private fun publishBackendError() {
+        _uiState.value =
+            when (val current = _uiState.value) {
+                is DevicesUiState.Content -> current.copy(isBackendAvailable = false)
+                is DevicesUiState.Empty -> current.copy(isBackendAvailable = false)
+                else -> DevicesUiState.Error(isBackendAvailable = false, isRefreshing = current.isRefreshing)
+            }
     }
 
     companion object {
@@ -163,9 +206,12 @@ private fun String?.toConnectionLabel(): String =
     when (this?.uppercase()) {
         "ONLINE" -> "Онлайн"
         "OFFLINE" -> "Офлайн"
-        "CONNECTION_LOST" -> "Связь потеряна"
         else -> this?.takeIf(String::isNotBlank) ?: "Нет данных"
     }
+
+private fun String?.isOnline(): Boolean = this.equals("ONLINE", ignoreCase = true)
+
+private fun String?.isOffline(): Boolean = this.equals("OFFLINE", ignoreCase = true)
 
 private fun String.toIllustration(): DeviceIllustration =
     DeviceIllustration.entries[(hashCode() and Int.MAX_VALUE) % DeviceIllustration.entries.size]

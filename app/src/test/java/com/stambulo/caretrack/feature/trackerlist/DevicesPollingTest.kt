@@ -46,15 +46,15 @@ class DevicesPollingTest {
                 advanceTimeBy(100)
                 runCurrent()
                 assertTrue(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
+                assertDeviceState(viewModel, TrackerConnectionUiState.ConnectionLost, isDetailsAvailable = false)
                 assertEquals(
-                    "25%",
+                    "Нет данных",
                     viewModel.uiState.value
                         .findDevice("google-id")
                         ?.batteryLabel,
                 )
                 assertEquals(
-                    "PRECISE",
+                    "Нет данных",
                     viewModel.uiState.value
                         .findDevice("google-id")
                         ?.trackingModeLabel,
@@ -64,7 +64,7 @@ class DevicesPollingTest {
                 advanceTimeBy(100)
                 runCurrent()
                 assertFalse(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
+                assertDeviceState(viewModel, TrackerConnectionUiState.ConnectionLost, isDetailsAvailable = false)
 
                 repository.available = true
                 repository.trackers = repository.trackers.map { it.copy(connectionStatus = "ONLINE") }
@@ -76,7 +76,7 @@ class DevicesPollingTest {
                 repository.trackers = emptyList()
                 advanceTimeBy(100)
                 runCurrent()
-                assertEquals(DevicesUiState.Empty, viewModel.uiState.value)
+                assertEquals(DevicesUiState.Empty(), viewModel.uiState.value)
                 assertNull(viewModel.uiState.value.findDevice("google-id"))
             } finally {
                 viewModel.onStop()
@@ -97,7 +97,8 @@ class DevicesPollingTest {
         var available = true
         var trackers = listOf(Tracker("google-id", "Google", "IDLE", "ONLINE", null, 78))
 
-        override suspend fun getTrackers(): Result<List<Tracker>> = Result.success(trackers)
+        override suspend fun getTrackers(): Result<List<Tracker>> =
+            if (available) Result.success(trackers) else Result.failure(IllegalStateException("Unavailable"))
 
         override suspend fun checkHealth(): Result<Unit> =
             if (available) Result.success(Unit) else Result.failure(IllegalStateException("Unavailable"))

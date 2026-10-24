@@ -21,8 +21,8 @@ class DeviceSelectionTest {
     @Test
     fun `missing device never falls back to another tracker`() {
         assertNull(DevicesUiState.Content(listOf(oppo)).findDevice("google-id"))
-        assertNull(DevicesUiState.Empty.findDevice("google-id"))
-        assertNull(DevicesUiState.Loading.findDevice("google-id"))
+        assertNull(DevicesUiState.Empty().findDevice("google-id"))
+        assertNull(DevicesUiState.Loading().findDevice("google-id"))
         assertNull(DevicesUiState.Error().findDevice("google-id"))
     }
 
