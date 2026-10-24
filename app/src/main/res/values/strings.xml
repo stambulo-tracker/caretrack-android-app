@@ -24,7 +24,8 @@
     <string name="device_missing_message">Устройства больше нет в текущем списке. Вернитесь к списку устройств.</string>
     <string name="device_id_value">ID устройства: %1$s</string>
     <string name="device_no_data">Нет данных</string>
-    <string name="device_tracking_mode">Режим отслеживания</string>
+    <string name="device_tracking_mode">Частота обновлений</string>
+    <string name="tracking_frequency_value">%1$s · %2$s</string>
     <string name="device_mode_idle">Стоп</string>
     <string name="device_mode_coarse">30 мин</string>
     <string name="device_mode_medium">5 мин</string>
@@ -39,9 +40,9 @@
     <string name="device_gps">GPS</string>
     <string name="device_app_version">Версия приложения</string>
     <string name="device_connection">Соединение</string>
-    <string name="mode_command_sending">Отправляем команду %1$s…</string>
-    <string name="mode_command_waiting">Ожидаем подтверждения %1$s от Tracker…</string>
-    <string name="mode_command_confirmed">Tracker подтвердил режим %1$s</string>
+    <string name="mode_command_transition">%1$s → %2$s</string>
+    <string name="mode_command_elapsed">Прошло %1$d с</string>
+    <string name="mode_command_confirmed">%1$s ✓</string>
     <string name="mode_command_failed">Не удалось отправить %1$s. Выберите режим, чтобы повторить.</string>
     <string name="mode_command_timeout">Подтверждение %1$s не получено. Команда могла остаться в очереди. Обновляем фактический режим.</string>
 </resources>

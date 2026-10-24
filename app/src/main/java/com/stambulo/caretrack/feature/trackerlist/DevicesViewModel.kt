@@ -64,7 +64,9 @@ class DevicesViewModel(
         val device = _uiState.value.findDevice(deviceId)
         if (!_uiState.value.isBackendAvailable || device?.isDetailsAvailable != true) return
         if (device.trackingModeLabel == mode.name || _modeCommands.value[deviceId]?.isBusy == true) return
-        setModeCommand(deviceId, mode, ModeCommandPhase.Sending)
+        _modeCommands.value = _modeCommands.value + (
+            deviceId to ModeCommandState(mode, ModeCommandPhase.Sending, previousMode = device.trackingModeLabel)
+        )
         viewModelScope.launch {
             try {
                 val confirmed =
@@ -101,7 +103,8 @@ class DevicesViewModel(
         mode: TrackingMode,
         phase: ModeCommandPhase,
     ) {
-        _modeCommands.value = _modeCommands.value + (deviceId to ModeCommandState(mode, phase))
+        val command = _modeCommands.value[deviceId] ?: ModeCommandState(mode, phase)
+        _modeCommands.value = _modeCommands.value + (deviceId to command.copy(phase = phase))
     }
 
     init {

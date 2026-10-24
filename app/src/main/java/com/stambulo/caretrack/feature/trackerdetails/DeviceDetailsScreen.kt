@@ -2,7 +2,6 @@
 
 package com.stambulo.caretrack.feature.trackerdetails
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +24,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -38,12 +36,11 @@ import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
-import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
 import com.stambulo.caretrack.feature.trackerlist.ModeCommandState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
+import com.stambulo.caretrack.feature.trackerlist.TrackingModeIcon
 import com.stambulo.caretrack.feature.trackerlist.findDevice
-import com.stambulo.caretrack.uilib.component.CareTrackInfoChip
 import com.stambulo.caretrack.uilib.component.CareTrackScreen
 import com.stambulo.caretrack.uilib.component.CareTrackStateKind
 import com.stambulo.caretrack.uilib.component.CareTrackStatePane
@@ -207,16 +204,10 @@ private fun DeviceOverview(device: TrackerListItemUiModel) {
         ) {
             Box(
                 modifier =
-                    Modifier
-                        .size(72.dp, 108.dp)
-                        .background(CareTrackTokens.colors.surfaceSubtle, RoundedCornerShape(18.dp)),
+                    Modifier.size(72.dp, 108.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painterResource(R.drawable.caretrack_details_phone),
-                    contentDescription = null,
-                    modifier = Modifier.size(46.dp, 82.dp),
-                )
+                TrackingModeIcon(device.trackingModeLabel)
             }
             Column(
                 modifier = Modifier.weight(1f),
@@ -236,9 +227,12 @@ private fun DeviceOverview(device: TrackerListItemUiModel) {
                     style = CareTrackTokens.typography.caption,
                     color = CareTrackTokens.colors.textMuted,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small)) {
-                    CareTrackInfoChip(device.batteryLabel)
-                    CareTrackInfoChip(stringResource(R.string.device_no_data))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.device_no_data), style = CareTrackTokens.typography.caption)
+                    Text(device.batteryLabel, style = CareTrackTokens.typography.chip)
                 }
             }
         }
@@ -263,13 +257,12 @@ private fun DetailsSection(
 
 private enum class TrackingMode(
     val label: String,
-    val symbol: String,
     val description: Int,
 ) {
-    IDLE("IDLE", "◌", R.string.device_mode_idle),
-    COARSE("COARSE", "◎", R.string.device_mode_coarse),
-    MEDIUM("MEDIUM", "◎", R.string.device_mode_medium),
-    PRECISE("PRECISE", "◎", R.string.device_mode_precise),
+    IDLE("IDLE", R.string.device_mode_idle),
+    COARSE("COARSE", R.string.device_mode_coarse),
+    MEDIUM("MEDIUM", R.string.device_mode_medium),
+    PRECISE("PRECISE", R.string.device_mode_precise),
 }
 
 @Composable
@@ -295,17 +288,7 @@ private fun TrackingModes(
                 color = CareTrackTokens.colors.textMuted,
             )
         }
-        command?.let {
-            val message =
-                when (it.phase) {
-                    ModeCommandPhase.Sending -> R.string.mode_command_sending
-                    ModeCommandPhase.Waiting -> R.string.mode_command_waiting
-                    ModeCommandPhase.Confirmed -> R.string.mode_command_confirmed
-                    ModeCommandPhase.Failed -> R.string.mode_command_failed
-                    ModeCommandPhase.TimedOut -> R.string.mode_command_timeout
-                }
-            Text(stringResource(message, it.mode.name), style = CareTrackTokens.typography.caption)
-        }
+        command?.let { ModeCommandStatus(it, currentMode) }
     }
 }
 
@@ -352,7 +335,7 @@ private fun TrackingModeOption(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
     ) {
-        Text(mode.symbol, style = CareTrackTokens.typography.cardTitle, color = color)
+        TrackingModeIcon(mode.name, modifier = Modifier.size(32.dp), color = color)
         Text(mode.label, style = CareTrackTokens.typography.chip, color = color)
         Text(
             stringResource(mode.description),
