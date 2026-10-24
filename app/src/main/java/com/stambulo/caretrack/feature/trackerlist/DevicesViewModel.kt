@@ -204,30 +204,15 @@ class DevicesViewModel(
             // The list endpoint checks the data path itself; /health alone cannot validate it.
             repository.getTrackers().fold(
                 onSuccess = { trackers ->
-                    if (isManualRefresh || !hasLoadedSession) {
-                        sessionDevices.clear()
-                        trackers
-                            .filter { it.connectionStatus.isOnline() }
-                            .forEach { sessionDevices[it.deviceId] = toUiModel(it) }
-                        hasLoadedSession = true
-                    } else {
-                        val returnedIds = trackers.mapTo(mutableSetOf()) { it.deviceId }
-                        sessionDevices.keys.retainAll(returnedIds)
-                        trackers.forEach { tracker ->
-                            val existing = sessionDevices[tracker.deviceId]
-                            if (tracker.connectionStatus.isOnline()) {
-                                sessionDevices[tracker.deviceId] = toUiModel(tracker)
-                            } else if (existing != null && tracker.connectionStatus.isOffline()) {
-                                sessionDevices[tracker.deviceId] =
-                                    toUiModel(tracker).copy(
-                                        connectionState = TrackerConnectionUiState.ConnectionLost,
-                                        connectionLabel = "Связь потеряна",
-                                        batteryLabel = "Нет данных",
-                                        trackingModeLabel = "Нет данных",
-                                    )
-                            }
-                        }
-                    }
+                    val cutoff = clock.instant().minus(DEVICE_RETENTION).toEpochMilli()
+                    sessionDevices.clear()
+                    trackers
+                        .filter { tracker ->
+                            tracker.connectionStatus.isOnline() ||
+                                tracker.lastSeenAt == null ||
+                                tracker.lastSeenAt >= cutoff
+                        }.forEach { sessionDevices[it.deviceId] = toUiModel(it) }
+                    hasLoadedSession = true
                     publishContent(isBackendAvailable = true)
                 },
                 onFailure = { publishBackendError() },
@@ -310,6 +295,7 @@ class DevicesViewModel(
 private val lastSeenFormatter = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("ru"))
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
+private val DEVICE_RETENTION = Duration.ofDays(3)
 private const val POLLING_INTERVAL_MS = 12_000L
 private const val COMMAND_POLL_MS = 3_000L
 private const val COMMAND_TIMEOUT_MS = 90_000L
@@ -326,12 +312,11 @@ private fun String?.toConnectionLabel(): String =
     when (this?.uppercase()) {
         "ONLINE" -> "Онлайн"
         "OFFLINE" -> "Офлайн"
+        "CONNECTION_LOST" -> "Связь потеряна"
         else -> this?.takeIf(String::isNotBlank) ?: "Нет данных"
     }
 
 private fun String?.isOnline(): Boolean = this.equals("ONLINE", ignoreCase = true)
-
-private fun String?.isOffline(): Boolean = this.equals("OFFLINE", ignoreCase = true)
 
 private fun String.toIllustration(): DeviceIllustration =
     DeviceIllustration.entries[(hashCode() and Int.MAX_VALUE) % DeviceIllustration.entries.size]
