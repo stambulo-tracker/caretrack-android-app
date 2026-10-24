@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
+import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
+import com.stambulo.caretrack.feature.trackerlist.ModeCommandState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
 import com.stambulo.caretrack.feature.trackerlist.findDevice
@@ -46,6 +50,7 @@ import com.stambulo.caretrack.uilib.component.CareTrackStatePane
 import com.stambulo.caretrack.uilib.component.CareTrackStatusIndicator
 import com.stambulo.caretrack.uilib.component.CareTrackStatusTone
 import com.stambulo.caretrack.uilib.component.CareTrackSurfaceCard
+import com.stambulo.caretrack.data.repository.TrackingMode as CommandMode
 
 @Composable
 fun DeviceDetailsScreen(
@@ -53,6 +58,8 @@ fun DeviceDetailsScreen(
     state: DevicesUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    modeCommand: ModeCommandState? = null,
+    onTrackingModeChange: (CommandMode) -> Unit = {},
 ) {
     val device = state.findDevice(deviceId)
     CareTrackScreen {
@@ -89,7 +96,14 @@ fun DeviceDetailsScreen(
                 item { UnavailableDevice(state, onRetry) }
             } else {
                 item { DeviceOverview(device) }
-                item { TrackingModes(device.trackingModeLabel) }
+                item {
+                    TrackingModes(
+                        device.trackingModeLabel,
+                        state.isBackendAvailable && device.isDetailsAvailable && modeCommand?.isBusy != true,
+                        modeCommand,
+                        onTrackingModeChange,
+                    )
+                }
                 item { QuickActions() }
                 item { Diagnostics() }
                 item {
@@ -255,55 +269,23 @@ private enum class TrackingMode(
     IDLE("IDLE", "◌", R.string.device_mode_idle),
     COARSE("COARSE", "◎", R.string.device_mode_coarse),
     MEDIUM("MEDIUM", "◎", R.string.device_mode_medium),
-    PRECISE("FINE", "◎", R.string.device_mode_precise),
+    PRECISE("PRECISE", "◎", R.string.device_mode_precise),
 }
 
 @Composable
-private fun TrackingModes(currentMode: String) {
+private fun TrackingModes(
+    currentMode: String,
+    enabled: Boolean,
+    command: ModeCommandState?,
+    onModeChange: (CommandMode) -> Unit,
+) {
     DetailsSection(stringResource(R.string.device_tracking_mode)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small)) {
+        Row(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
+        ) {
             TrackingMode.entries.forEach { mode ->
-                val active = mode.name == currentMode
-                val shape = RoundedCornerShape(18.dp)
-                val color = if (active) CareTrackTokens.colors.positive else CareTrackTokens.colors.textSecondary
-                val background =
-                    if (active) {
-                        CareTrackTokens.colors.positiveContainer
-                    } else {
-                        CareTrackTokens.colors.background
-                    }
-                val outline =
-                    if (active) {
-                        Modifier.border(2.dp, CareTrackTokens.colors.positiveBorder, shape)
-                    } else {
-                        Modifier
-                    }
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 116.dp)
-                            .background(
-                                background,
-                                shape,
-                            ).then(
-                                outline,
-                            ).semantics {
-                                selected = active
-                                contentDescription = mode.name
-                            }.padding(vertical = CareTrackTokens.spacing.large),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
-                ) {
-                    Text(mode.symbol, style = CareTrackTokens.typography.cardTitle, color = color)
-                    Text(mode.label, style = CareTrackTokens.typography.chip, color = color)
-                    Text(
-                        stringResource(mode.description),
-                        style = CareTrackTokens.typography.caption,
-                        color = CareTrackTokens.colors.textMuted,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                TrackingModeOption(mode, mode.name == currentMode, enabled, onModeChange, Modifier.weight(1f))
             }
         }
         if (TrackingMode.entries.none { it.name == currentMode }) {
@@ -313,6 +295,71 @@ private fun TrackingModes(currentMode: String) {
                 color = CareTrackTokens.colors.textMuted,
             )
         }
+        command?.let {
+            val message =
+                when (it.phase) {
+                    ModeCommandPhase.Sending -> R.string.mode_command_sending
+                    ModeCommandPhase.Waiting -> R.string.mode_command_waiting
+                    ModeCommandPhase.Confirmed -> R.string.mode_command_confirmed
+                    ModeCommandPhase.Failed -> R.string.mode_command_failed
+                    ModeCommandPhase.TimedOut -> R.string.mode_command_timeout
+                }
+            Text(stringResource(message, it.mode.name), style = CareTrackTokens.typography.caption)
+        }
+    }
+}
+
+@Composable
+private fun TrackingModeOption(
+    mode: TrackingMode,
+    active: Boolean,
+    enabled: Boolean,
+    onModeChange: (CommandMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val color = if (active) CareTrackTokens.colors.positive else CareTrackTokens.colors.textSecondary
+    val background =
+        if (active) {
+            CareTrackTokens.colors.positiveContainer
+        } else {
+            CareTrackTokens.colors.background
+        }
+    val outline =
+        if (active) {
+            Modifier.border(2.dp, CareTrackTokens.colors.positiveBorder, shape)
+        } else {
+            Modifier
+        }
+    Column(
+        modifier =
+            modifier
+                .selectable(
+                    selected = active,
+                    enabled = enabled && !active,
+                    role = Role.RadioButton,
+                    onClick = { onModeChange(CommandMode.valueOf(mode.name)) },
+                ).heightIn(min = 116.dp)
+                .background(
+                    background,
+                    shape,
+                ).then(
+                    outline,
+                ).semantics {
+                    selected = active
+                    contentDescription = mode.name
+                }.padding(vertical = CareTrackTokens.spacing.large),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
+    ) {
+        Text(mode.symbol, style = CareTrackTokens.typography.cardTitle, color = color)
+        Text(mode.label, style = CareTrackTokens.typography.chip, color = color)
+        Text(
+            stringResource(mode.description),
+            style = CareTrackTokens.typography.caption,
+            color = CareTrackTokens.colors.textMuted,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

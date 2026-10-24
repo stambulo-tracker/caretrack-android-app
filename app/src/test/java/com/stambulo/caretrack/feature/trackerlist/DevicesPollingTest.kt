@@ -94,6 +94,13 @@ class DevicesPollingTest {
     }
 
     private class PollingRepository : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
+        override suspend fun sendTrackingMode(
+            deviceId: String,
+            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+        ): Result<Unit> = error("Unexpected command")
+
         var available = true
         var trackers = listOf(Tracker("google-id", "Google", "IDLE", "ONLINE", null, 78))
 

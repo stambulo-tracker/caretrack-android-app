@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
+import com.stambulo.caretrack.data.repository.TrackingMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -33,16 +36,88 @@ class DevicesViewModel(
     private val sessionDevices = linkedMapOf<String, TrackerListItemUiModel>()
     private var hasLoadedSession = false
     private var refreshJob: Job? = null
+    private val _modeCommands = MutableStateFlow<Map<String, ModeCommandState>>(emptyMap())
+    val modeCommands = _modeCommands.asStateFlow()
+    private var observedDeviceId: String? = null
+    private var observationJob: Job? = null
+    private var isForeground = true
+
+    fun observeDevice(deviceId: String?) {
+        observedDeviceId = deviceId
+        observationJob?.cancel()
+        observationJob = null
+        if (deviceId == null || !isForeground) return
+        observationJob =
+            viewModelScope.launch {
+                while (isActive) {
+                    repository.markObserved(deviceId)
+                    delay(OBSERVATION_INTERVAL_MS)
+                }
+            }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    fun changeTrackingMode(
+        deviceId: String,
+        mode: TrackingMode,
+    ) {
+        val device = _uiState.value.findDevice(deviceId)
+        if (!_uiState.value.isBackendAvailable || device?.isDetailsAvailable != true) return
+        if (device.trackingModeLabel == mode.name || _modeCommands.value[deviceId]?.isBusy == true) return
+        setModeCommand(deviceId, mode, ModeCommandPhase.Sending)
+        viewModelScope.launch {
+            try {
+                val confirmed =
+                    withTimeoutOrNull(COMMAND_TIMEOUT_MS) {
+                        // Renew observation before enabling tracking to avoid Safety STOP using an old lease.
+                        repository.markObserved(deviceId).getOrThrow()
+                        repository.sendTrackingMode(deviceId, mode).getOrThrow()
+                        setModeCommand(deviceId, mode, ModeCommandPhase.Waiting)
+                        var matched = false
+                        while (!matched) {
+                            delay(COMMAND_POLL_MS)
+                            matched = repository.getTrackers().getOrNull()?.any {
+                                it.deviceId == deviceId && it.trackingMode == mode.name
+                            } == true
+                        }
+                        true
+                    } == true
+                if (confirmed) {
+                    performSync(isManualRefresh = false)
+                    setModeCommand(deviceId, mode, ModeCommandPhase.Confirmed)
+                } else {
+                    setModeCommand(deviceId, mode, ModeCommandPhase.TimedOut)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                setModeCommand(deviceId, mode, ModeCommandPhase.Failed)
+            }
+        }
+    }
+
+    private fun setModeCommand(
+        deviceId: String,
+        mode: TrackingMode,
+        phase: ModeCommandPhase,
+    ) {
+        _modeCommands.value = _modeCommands.value + (deviceId to ModeCommandState(mode, phase))
+    }
 
     init {
         onStart()
     }
 
     fun onStart() {
+        isForeground = true
+        observeDevice(observedDeviceId)
         startPolling()
     }
 
     fun onStop() {
+        isForeground = false
+        observationJob?.cancel()
+        observationJob = null
         stopPolling()
     }
 
@@ -194,6 +269,9 @@ private val lastSeenFormatter = DateTimeFormatter.ofPattern("d MMM, HH:mm", Loca
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 private const val POLLING_INTERVAL_MS = 12_000L
+private const val COMMAND_POLL_MS = 3_000L
+private const val COMMAND_TIMEOUT_MS = 90_000L
+private const val OBSERVATION_INTERVAL_MS = 30_000L
 
 private fun String?.toConnectionState(): TrackerConnectionUiState =
     when (this?.uppercase()) {

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,11 +19,15 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
+import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.trackerlist.DevicesRoute
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
+import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
+import com.stambulo.caretrack.feature.trackerlist.ModeCommandState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
 import com.stambulo.caretrack.uilib.theme.CareTrackTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -83,6 +88,7 @@ class DevicesNavigationTest {
 
     @Test
     fun statusChangeUpdatesCardAvailabilityAndVisibleData() {
+        state.value = DevicesUiState.Content(listOf(google))
         showRoute()
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("Заряд: 78%").assertIsDisplayed()
@@ -120,6 +126,41 @@ class DevicesNavigationTest {
         compose.onNodeWithText("78%").assertDoesNotExist()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithText("OPPO").assertIsDisplayed()
+    }
+
+    @Test
+    fun trackingModesSendSelectedDeviceAndWaitForConfirmation() {
+        var sent: Pair<String, TrackingMode>? = null
+        var observedDevice: String? = null
+        val commands = mutableStateOf<Map<String, ModeCommandState>>(emptyMap())
+        compose.setContent {
+            CareTrackTheme {
+                DevicesRoute(
+                    state = state.value,
+                    onRetry = {},
+                    modeCommands = commands.value,
+                    onObservedDeviceChange = { observedDevice = it },
+                    onTrackingModeChange = { id, mode ->
+                        sent = id to mode
+                        commands.value = mapOf(id to ModeCommandState(mode, ModeCommandPhase.Waiting))
+                    },
+                )
+            }
+        }
+        compose.onNodeWithText("Google").performClick()
+        compose.runOnIdle { assertEquals("google-id", observedDevice) }
+        compose.onNodeWithContentDescription("COARSE").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("google-id" to TrackingMode.COARSE, sent) }
+        compose.onNodeWithContentDescription("PRECISE").assertIsSelected()
+        compose.onNodeWithContentDescription("COARSE").assertIsNotEnabled()
+        compose.runOnIdle {
+            state.value = DevicesUiState.Content(listOf(google.copy(trackingModeLabel = "COARSE"), oppo))
+            commands.value = mapOf("google-id" to ModeCommandState(TrackingMode.COARSE, ModeCommandPhase.Confirmed))
+        }
+        compose.onNodeWithContentDescription("COARSE").assertIsSelected()
+        compose.onNodeWithContentDescription("IDLE").assertHasClickAction()
+        compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(null, observedDevice) }
     }
 
     private fun showRoute() {

@@ -39,6 +39,13 @@ class DefaultTrackerRepositoryTest {
             val repository =
                 DefaultTrackerRepository(
                     object : TrackerApi {
+                        override suspend fun markObserved(deviceId: String) = Unit
+
+                        override suspend fun sendTrackingMode(
+                            deviceId: String,
+                            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+                        ): Unit = error("Unexpected command")
+
                         override suspend fun getTrackers(): List<TrackerDto> = error("Network unavailable")
 
                         override suspend fun checkHealth(): Unit = error("Network unavailable")
@@ -90,6 +97,13 @@ class DefaultTrackerRepositoryTest {
             val repository =
                 DefaultTrackerRepository(
                     object : TrackerApi {
+                        override suspend fun markObserved(deviceId: String) = Unit
+
+                        override suspend fun sendTrackingMode(
+                            deviceId: String,
+                            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+                        ): Unit = error("Unexpected command")
+
                         override suspend fun getTrackers(): List<TrackerDto> = emptyList()
 
                         override suspend fun checkHealth(): Unit = error("Backend down")
@@ -102,6 +116,13 @@ class DefaultTrackerRepositoryTest {
     private class FakeTrackerApi(
         private val trackers: List<TrackerDto>,
     ) : TrackerApi {
+        override suspend fun markObserved(deviceId: String) = Unit
+
+        override suspend fun sendTrackingMode(
+            deviceId: String,
+            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+        ): Unit = error("Unexpected command")
+
         override suspend fun getTrackers(): List<TrackerDto> = trackers
 
         override suspend fun checkHealth() = Unit

@@ -222,6 +222,13 @@ class DevicesViewModelTest {
     private class FakeRepository(
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
+        override suspend fun sendTrackingMode(
+            deviceId: String,
+            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+        ): Result<Unit> = error("Unexpected command")
+
         var deferredResult: CompletableDeferred<Result<List<Tracker>>>? = null
         var healthResult: Result<Unit> = Result.success(Unit)
         var healthChecks = 0
@@ -238,6 +245,13 @@ class DevicesViewModelTest {
         private val first: CompletableDeferred<Result<List<Tracker>>>,
         private val second: Result<List<Tracker>>,
     ) : TrackerRepository {
+        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
+
+        override suspend fun sendTrackingMode(
+            deviceId: String,
+            mode: com.stambulo.caretrack.data.repository.TrackingMode,
+        ): Result<Unit> = error("Unexpected command")
+
         var calls = 0
 
         override suspend fun getTrackers(): Result<List<Tracker>> =

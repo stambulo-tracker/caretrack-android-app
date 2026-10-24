@@ -2,6 +2,7 @@ package com.stambulo.caretrack.data.repository
 
 import com.stambulo.caretrack.data.network.TrackerApi
 import com.stambulo.caretrack.data.network.TrackerDto
+import kotlinx.coroutines.CancellationException
 
 data class Tracker(
     val deviceId: String,
@@ -16,11 +17,43 @@ interface TrackerRepository {
     suspend fun getTrackers(): Result<List<Tracker>>
 
     suspend fun checkHealth(): Result<Unit>
+
+    suspend fun markObserved(deviceId: String): Result<Unit>
+
+    suspend fun sendTrackingMode(
+        deviceId: String,
+        mode: TrackingMode,
+    ): Result<Unit>
 }
 
 class DefaultTrackerRepository(
     private val api: TrackerApi,
 ) : TrackerRepository {
+    @Suppress("TooGenericExceptionCaught")
+    override suspend fun markObserved(deviceId: String): Result<Unit> =
+        try {
+            api.markObserved(deviceId)
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
+    @Suppress("TooGenericExceptionCaught")
+    override suspend fun sendTrackingMode(
+        deviceId: String,
+        mode: TrackingMode,
+    ): Result<Unit> =
+        try {
+            api.sendTrackingMode(deviceId, mode)
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
     override suspend fun getTrackers(): Result<List<Tracker>> =
         runCatching {
             api.getTrackers().mapNotNull(TrackerDto::toTrackerOrNull)
