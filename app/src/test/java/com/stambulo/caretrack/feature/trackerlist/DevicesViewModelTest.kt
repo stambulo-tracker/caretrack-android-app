@@ -110,6 +110,29 @@ class DevicesViewModelTest {
         }
 
     @Test
+    fun `refresh indicator remains active until request result is published`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val repository = FakeRepository(Result.success(listOf(tracker("a"))))
+            val refreshResponse = CompletableDeferred<Result<List<Tracker>>>()
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                repository.deferredResult = refreshResponse
+                vm.refresh()
+                runCurrent()
+                assertTrue(vm.uiState.value.isRefreshing)
+
+                refreshResponse.complete(Result.success(listOf(tracker("b"))))
+                runCurrent()
+
+                assertFalse(vm.uiState.value.isRefreshing)
+                assertEquals(listOf("b"), vm.visibleIds())
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
     fun `backend failure does not change device status`() =
         runTest(mainDispatcherRule.dispatcher) {
             val repository = FakeRepository(Result.success(listOf(tracker("a"))))
@@ -117,9 +140,12 @@ class DevicesViewModelTest {
             try {
                 runCurrent()
                 repository.result = Result.failure(IllegalStateException("offline"))
+                repository.healthResult = Result.failure(IllegalStateException("health route down"))
                 vm.pollNowForTest()
                 runCurrent()
                 assertEquals(TrackerConnectionUiState.Online, vm.visibleDevices().single().connectionState)
+                assertFalse((vm.uiState.value as DevicesUiState.Content).isBackendAvailable)
+                assertEquals(0, repository.healthChecks)
             } finally {
                 vm.onStop()
             }
@@ -196,9 +222,16 @@ class DevicesViewModelTest {
     private class FakeRepository(
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
-        override suspend fun getTrackers() = result
+        var deferredResult: CompletableDeferred<Result<List<Tracker>>>? = null
+        var healthResult: Result<Unit> = Result.success(Unit)
+        var healthChecks = 0
 
-        override suspend fun checkHealth() = Result.success(Unit)
+        override suspend fun getTrackers() = deferredResult?.await() ?: result
+
+        override suspend fun checkHealth(): Result<Unit> {
+            healthChecks += 1
+            return healthResult
+        }
     }
 
     private class QueuedRepository(

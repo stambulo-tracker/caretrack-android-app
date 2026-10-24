@@ -84,6 +84,7 @@ class DevicesViewModel(
                 locked = requestMutex.tryLock()
                 if (!locked) return
             }
+            // The list endpoint checks the data path itself; /health alone cannot validate it.
             repository.getTrackers().fold(
                 onSuccess = { trackers ->
                     if (isManualRefresh || !hasLoadedSession) {
@@ -127,16 +128,20 @@ class DevicesViewModel(
                 is DevicesUiState.Empty -> current.copy(isRefreshing = isRefreshing)
                 is DevicesUiState.Error -> current.copy(isRefreshing = isRefreshing)
                 is DevicesUiState.Loading -> current.copy(isRefreshing = isRefreshing)
-                else -> current
             }
     }
 
     private fun publishContent(isBackendAvailable: Boolean) {
+        val isRefreshing = _uiState.value.isRefreshing
         _uiState.value =
             if (sessionDevices.isEmpty()) {
-                DevicesUiState.Empty(isBackendAvailable = isBackendAvailable)
+                DevicesUiState.Empty(isBackendAvailable = isBackendAvailable, isRefreshing = isRefreshing)
             } else {
-                DevicesUiState.Content(sessionDevices.values.toList(), isBackendAvailable)
+                DevicesUiState.Content(
+                    devices = sessionDevices.values.toList(),
+                    isBackendAvailable = isBackendAvailable,
+                    isRefreshing = isRefreshing,
+                )
             }
     }
 
@@ -145,7 +150,7 @@ class DevicesViewModel(
             when (val current = _uiState.value) {
                 is DevicesUiState.Content -> current.copy(isBackendAvailable = false)
                 is DevicesUiState.Empty -> current.copy(isBackendAvailable = false)
-                else -> DevicesUiState.Error(isBackendAvailable = false)
+                else -> DevicesUiState.Error(isBackendAvailable = false, isRefreshing = current.isRefreshing)
             }
     }
 
