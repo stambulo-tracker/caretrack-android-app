@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.stambulo.caretrack.data.repository.DeviceLocation
+import com.stambulo.caretrack.feature.devicemap.MapPositionKind
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
 import com.stambulo.caretrack.feature.trackerlist.DevicesRoute
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
@@ -34,7 +35,7 @@ class DeviceMapNavigationTest {
                     onRetry = {},
                     locationState = location.value,
                     onObservedDeviceChange = { observed += it },
-                    mapContent = { value, modifier -> Text("marker:${value.latitude},${value.longitude}", modifier) },
+                    mapContent = { value, _, modifier -> Text("marker:${value.latitude},${value.longitude}", modifier) },
                 )
             }
         }
@@ -66,18 +67,67 @@ class DeviceMapNavigationTest {
                     onRetry = {},
                     locationState = DeviceLocationState("phone", isLoading = false, hasError = true),
                     onLocationRetry = { retries++ },
-                    mapContent = { _, _ -> mapCalls++ },
+                    mapContent = { _, _, _ -> mapCalls++ },
                 )
             }
         }
         compose.onNodeWithText("Phone").performClick()
         compose.onNodeWithText("Карта", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("Карта появится, когда Tracker передаст координаты").assertIsDisplayed()
+        compose.onNodeWithText("Нет данных о местоположении").assertIsDisplayed()
         compose.onNodeWithText("Повторить").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(0, mapCalls)
             assertEquals(1, retries)
         }
+    }
+
+    @Test fun disconnectedDeviceOpensMapDirectlyAndRecoversWithoutReopening() {
+        val point = DeviceLocation(47.01, 28.86, 12f, System.currentTimeMillis())
+        val tracker = device().copy(connectionState = TrackerConnectionUiState.ConnectionLost, connectionLabel = "Связь потеряна")
+        val state =
+            mutableStateOf<DevicesUiState>(DevicesUiState.Content(listOf(device().copy(deviceId = "other", name = "Other"), tracker)))
+        val location = mutableStateOf(DeviceLocationState("phone", point, false))
+        val observed = mutableListOf<String?>()
+        compose.setContent {
+            CareTrackTheme {
+                DevicesRoute(
+                    state = state.value,
+                    onRetry = {},
+                    locationState = location.value,
+                    onObservedDeviceChange = { observed += it },
+                    mapContent = { value, kind, modifier -> Text("$kind:${value.latitude}", modifier) },
+                )
+            }
+        }
+        compose.onNodeWithText("Phone").performClick()
+        compose.onNodeWithText("${MapPositionKind.LastKnown}:47.01").assertIsDisplayed()
+        compose.onNodeWithText("Частота обновлений").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals("phone", observed.last())
+            state.value = DevicesUiState.Content(listOf(tracker.copy(connectionState = TrackerConnectionUiState.Online)))
+        }
+        compose.onNodeWithText("${MapPositionKind.Current}:47.01").assertIsDisplayed()
+        compose.runOnIdle { location.value = location.value.copy(point = point.copy(timestamp = point.timestamp - 120_000)) }
+        compose.onNodeWithText("${MapPositionKind.LastKnown}:47.01").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
+    }
+
+    @Test fun offlineDeviceWithoutCoordinatesShowsEmptyMapAndReturnsToList() {
+        compose.setContent {
+            CareTrackTheme {
+                DevicesRoute(
+                    state = DevicesUiState.Content(listOf(device().copy(connectionState = TrackerConnectionUiState.Offline))),
+                    onRetry = {},
+                    locationState = DeviceLocationState("phone", isLoading = false),
+                    mapContent = { _, _, _ -> error("No marker expected") },
+                )
+            }
+        }
+        compose.onNodeWithText("Phone").performClick()
+        compose.onNodeWithText("Нет данных о местоположении").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
     }
 
     private fun device() =

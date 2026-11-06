@@ -131,12 +131,7 @@ private fun LazyListScope.devicesStateItems(
             ) { tracker ->
                 TrackerCard(
                     tracker = tracker,
-                    onClick =
-                        if (tracker.isDetailsAvailable) {
-                            { onDeviceClick(tracker.deviceId) }
-                        } else {
-                            null
-                        },
+                    onClick = { onDeviceClick(tracker.deviceId) },
                 )
             }
         }

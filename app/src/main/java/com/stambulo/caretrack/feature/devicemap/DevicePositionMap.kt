@@ -46,13 +46,19 @@ internal fun DevicePositionMap(
     point: DeviceLocation,
     modifier: Modifier = Modifier,
     styleUri: String = BuildConfig.MAP_STYLE_URL,
+    positionKind: MapPositionKind = MapPositionKind.Current,
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     var savedCamera by rememberSaveable { mutableStateOf<DoubleArray?>(null) }
     key(attempt) {
         var loading by remember { mutableStateOf(MapLoading.Loading) }
         val context = LocalContext.current
-        val markerColor = CareTrackTokens.colors.info.toArgb()
+        val markerColor =
+            if (positionKind == MapPositionKind.Current) {
+                CareTrackTokens.colors.positive.toArgb()
+            } else {
+                CareTrackTokens.colors.negative.toArgb()
+            }
         val markerOutline = CareTrackTokens.colors.surface.toArgb()
         val controller =
             remember {
@@ -77,7 +83,10 @@ internal fun DevicePositionMap(
             AndroidView(
                 factory = { controller.view },
                 modifier = Modifier.fillMaxSize().testTag("device-map-native"),
-                update = { controller.updatePoint(point) },
+                update = {
+                    controller.updatePoint(point)
+                    controller.updateMarkerColor(markerColor)
+                },
             )
             MapLoadingOverlay(loading, onRetry = { attempt++ }, Modifier.align(Alignment.Center))
             if (loading == MapLoading.Ready) {

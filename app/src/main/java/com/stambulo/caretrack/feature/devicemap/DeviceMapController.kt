@@ -36,6 +36,8 @@ internal class DeviceMapController(
     private var map: MapLibreMap? = null
     private var point = initialPoint
     private var source: GeoJsonSource? = null
+    private var pointLayer: CircleLayer? = null
+    private var currentMarkerColor = markerColor
     private var started = false
     private var resumed = false
     private var destroyed = false
@@ -59,14 +61,15 @@ internal class DeviceMapController(
                         val locationSource = GeoJsonSource(POINT_SOURCE, point.mapPointGeoJson())
                         source = locationSource
                         style.addSource(locationSource)
-                        style.addLayer(
+                        val layer =
                             CircleLayer(POINT_LAYER, POINT_SOURCE).withProperties(
                                 circleRadius(MARKER_RADIUS),
-                                circleColor(markerColor),
+                                circleColor(currentMarkerColor),
                                 circleStrokeWidth(MARKER_OUTLINE),
                                 circleStrokeColor(markerOutline),
-                            ),
-                        )
+                            )
+                        pointLayer = layer
+                        style.addLayer(layer)
                         val pointTarget = LatLng(point.latitude, point.longitude)
                         val target = savedCamera?.let { LatLng(it[0], it[1]) } ?: pointTarget
                         nativeMap.cameraPosition =
@@ -86,6 +89,12 @@ internal class DeviceMapController(
         if (destroyed || point == value) return
         point = value
         source?.setGeoJson(value.mapPointGeoJson())
+    }
+
+    fun updateMarkerColor(value: Int) {
+        if (destroyed || value == currentMarkerColor) return
+        currentMarkerColor = value
+        pointLayer?.setProperties(circleColor(value))
     }
 
     fun centerOnPoint() {
@@ -138,6 +147,7 @@ internal class DeviceMapController(
         stop()
         destroyed = true
         source = null
+        pointLayer = null
         map = null
         view.onDestroy()
     }

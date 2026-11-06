@@ -66,7 +66,7 @@ class DevicesViewModelLoadingTest {
             name = deviceId,
             trackingMode = "IDLE",
             connectionStatus = "ONLINE",
-            lastSeenAt = null,
+            lastSeenAt = System.currentTimeMillis(),
             batteryLevel = null,
         )
 

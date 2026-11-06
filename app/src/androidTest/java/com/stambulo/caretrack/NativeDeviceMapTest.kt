@@ -43,7 +43,7 @@ class NativeDeviceMapTest {
                     {},
                     {},
                     onHistory = {},
-                    mapContent = { value, modifier -> DevicePositionMap(value, modifier, style) },
+                    mapContent = { value, kind, modifier -> DevicePositionMap(value, modifier, style, kind) },
                 )
             }
         }

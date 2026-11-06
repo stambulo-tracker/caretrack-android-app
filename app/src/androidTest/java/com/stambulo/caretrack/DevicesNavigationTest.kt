@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -88,7 +87,7 @@ class DevicesNavigationTest {
     }
 
     @Test
-    fun offlineDeviceDoesNotOpenDetailsAndHidesBatteryAndTrackingMode() {
+    fun offlineDeviceIsClickableAndHidesBatteryAndTrackingMode() {
         val offlineDevice =
             device(
                 id = "offline-id",
@@ -99,7 +98,7 @@ class DevicesNavigationTest {
         state.value = DevicesUiState.Content(listOf(offlineDevice))
         showRoute()
 
-        compose.onNodeWithTag("tracker-card-offline-id").assertHasNoClickAction()
+        compose.onNodeWithTag("tracker-card-offline-id").assertHasClickAction()
         compose.onNodeWithText("Offline tracker").assertIsDisplayed()
         compose.onNodeWithText("Офлайн").assertIsDisplayed()
         compose.onNodeWithText("24%").assertDoesNotExist()
@@ -125,7 +124,7 @@ class DevicesNavigationTest {
                     ),
                 )
         }
-        compose.onNodeWithTag("tracker-card-google-id").assertHasNoClickAction()
+        compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("78%").assertDoesNotExist()
         compose.onNodeWithText("PRECISE · 10 сек").assertDoesNotExist()
 

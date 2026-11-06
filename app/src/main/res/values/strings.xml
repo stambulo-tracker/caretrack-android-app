@@ -7,8 +7,8 @@
     <string name="devices_not_online">связь потеряна</string>
     <string name="devices_loading_title">Загружаем устройства</string>
     <string name="devices_loading_message">Получаем актуальные данные Tracker</string>
-    <string name="devices_empty_title">Нет устройств онлайн</string>
-    <string name="devices_empty_message">Онлайн-устройства появятся здесь</string>
+    <string name="devices_empty_title">Нет устройств</string>
+    <string name="devices_empty_message">Здесь появятся устройства с активностью за последние 30 дней</string>
     <string name="devices_error_title">Не удалось загрузить устройства</string>
     <string name="devices_error_message">Проверьте подключение и попробуйте ещё раз</string>
     <string name="backend_unavailable">Сервер недоступен</string>
@@ -69,6 +69,9 @@
     <string name="map_center">К позиции</string>
     <string name="map_loading">Загружаем карту…</string>
     <string name="map_error">Не удалось загрузить карту</string>
-    <string name="map_no_position">Карта появится, когда Tracker передаст координаты</string>
+    <string name="map_no_position">Нет данных о местоположении</string>
+    <string name="location_last_known">Последняя известная позиция</string>
+    <string name="location_last_known_warning">Положение может быть устаревшим</string>
+    <string name="location_device_disconnected">Устройство не на связи</string>
     <string name="map_polar_position">Эта широта находится за пределами подложки карты</string>
 </resources>

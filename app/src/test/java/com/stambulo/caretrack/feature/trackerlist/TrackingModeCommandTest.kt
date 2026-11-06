@@ -90,7 +90,7 @@ class TrackingModeCommandTest {
         var fail = false
 
         override suspend fun getTrackers(): Result<List<Tracker>> {
-            val tracker = Tracker("device", "Phone", mode, "ONLINE", null, null)
+            val tracker = Tracker("device", "Phone", mode, "ONLINE", System.currentTimeMillis(), null)
             return Result.success(listOf(tracker))
         }
 

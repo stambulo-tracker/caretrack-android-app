@@ -34,7 +34,7 @@ class DevicesViewModel(
 
     private var pollingJob: Job? = null
     private val requestMutex = Mutex()
-    private val sessionDevices = linkedMapOf<String, TrackerListItemUiModel>()
+    private val visibleDevices = linkedMapOf<String, TrackerListItemUiModel>()
     private var hasLoadedSession = false
     private var refreshJob: Job? = null
     private val _modeCommands = MutableStateFlow<Map<String, ModeCommandState>>(emptyMap())
@@ -205,13 +205,12 @@ class DevicesViewModel(
             repository.getTrackers().fold(
                 onSuccess = { trackers ->
                     val cutoff = clock.instant().minus(DEVICE_RETENTION).toEpochMilli()
-                    sessionDevices.clear()
+                    visibleDevices.clear()
                     trackers
                         .filter { tracker ->
-                            tracker.connectionStatus.isOnline() ||
-                                tracker.lastSeenAt == null ||
-                                tracker.lastSeenAt >= cutoff
-                        }.forEach { sessionDevices[it.deviceId] = toUiModel(it) }
+                            // Server heartbeat time may be ahead of the Observer clock.
+                            tracker.lastSeenAt?.let { it > 0 && it >= cutoff } == true
+                        }.forEach { visibleDevices[it.deviceId] = toUiModel(it) }
                     hasLoadedSession = true
                     publishContent(isBackendAvailable = true)
                 },
@@ -236,11 +235,11 @@ class DevicesViewModel(
     private fun publishContent(isBackendAvailable: Boolean) {
         val isRefreshing = _uiState.value.isRefreshing
         _uiState.value =
-            if (sessionDevices.isEmpty()) {
+            if (visibleDevices.isEmpty()) {
                 DevicesUiState.Empty(isBackendAvailable = isBackendAvailable, isRefreshing = isRefreshing)
             } else {
                 DevicesUiState.Content(
-                    devices = sessionDevices.values.toList(),
+                    devices = visibleDevices.values.toList(),
                     isBackendAvailable = isBackendAvailable,
                     isRefreshing = isRefreshing,
                 )
@@ -296,7 +295,7 @@ class DevicesViewModel(
 private val lastSeenFormatter = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("ru"))
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
-private val DEVICE_RETENTION = Duration.ofDays(3)
+private val DEVICE_RETENTION = Duration.ofDays(30)
 private const val POLLING_INTERVAL_MS = 12_000L
 private const val COMMAND_POLL_MS = 3_000L
 private const val COMMAND_TIMEOUT_MS = 90_000L
@@ -316,8 +315,6 @@ private fun String?.toConnectionLabel(): String =
         "CONNECTION_LOST" -> "Связь потеряна"
         else -> this?.takeIf(String::isNotBlank) ?: "Нет данных"
     }
-
-private fun String?.isOnline(): Boolean = this.equals("ONLINE", ignoreCase = true)
 
 private fun String.toIllustration(): DeviceIllustration =
     DeviceIllustration.entries[(hashCode() and Int.MAX_VALUE) % DeviceIllustration.entries.size]
