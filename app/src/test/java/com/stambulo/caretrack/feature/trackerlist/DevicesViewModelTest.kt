@@ -212,10 +212,10 @@ class DevicesViewModelTest {
         }
 
     @Test
-    fun `three day cutoff applies on load polling and manual refresh`() =
+    fun `thirty day cutoff applies on load polling and manual refresh`() =
         runTest(mainDispatcherRule.dispatcher) {
             val now = Instant.parse("2026-10-24T17:00:00Z")
-            val cutoff = now.minus(Duration.ofDays(3)).toEpochMilli()
+            val cutoff = now.minus(Duration.ofDays(30)).toEpochMilli()
             val repository =
                 FakeRepository(
                     Result.success(
@@ -224,8 +224,13 @@ class DevicesViewModelTest {
                             tracker("boundary", "OFFLINE", cutoff),
                             tracker("expired", "OFFLINE", cutoff - 1),
                             tracker("expired-lost", "CONNECTION_LOST", cutoff - 1),
-                            tracker("unknown", "OFFLINE"),
-                            tracker("online", "ONLINE", cutoff - 1),
+                            tracker("unknown", "OFFLINE", null),
+                            tracker("online", "ONLINE", now.toEpochMilli()),
+                            tracker("twelve-days", "OFFLINE", now.minus(Duration.ofDays(12)).toEpochMilli()),
+                            tracker("expired-online", "ONLINE", cutoff - 1),
+                            tracker("unknown-online", "ONLINE", null),
+                            tracker("invalid", "ONLINE", 0),
+                            tracker("future", "ONLINE", now.toEpochMilli() + 1),
                         ),
                     ),
                 )
@@ -242,15 +247,15 @@ class DevicesViewModelTest {
             val vm = DevicesViewModel(repository, clock = clock)
             try {
                 runCurrent()
-                assertEquals(listOf("recent", "boundary", "unknown", "online"), vm.visibleIds())
+                assertEquals(listOf("recent", "boundary", "online", "twelve-days", "future"), vm.visibleIds())
                 clock.current = now.plusMillis(1)
                 vm.pollNowForTest()
                 runCurrent()
-                assertEquals(listOf("recent", "unknown", "online"), vm.visibleIds())
+                assertEquals(listOf("recent", "online", "twelve-days", "future"), vm.visibleIds())
                 clock.current = now.plusMillis(2)
                 vm.refresh()
                 runCurrent()
-                assertEquals(listOf("unknown", "online"), vm.visibleIds())
+                assertEquals(listOf("online", "twelve-days", "future"), vm.visibleIds())
                 repository.result = Result.success(emptyList())
                 vm.pollNowForTest()
                 runCurrent()
@@ -263,7 +268,7 @@ class DevicesViewModelTest {
     private fun tracker(
         id: String,
         status: String = "ONLINE",
-        lastSeenAt: Long? = null,
+        lastSeenAt: Long? = System.currentTimeMillis(),
     ) = Tracker(id, id, "IDLE", status, lastSeenAt, 80)
 
     private fun DevicesViewModel.visibleIds() = visibleDevices().map { it.deviceId }

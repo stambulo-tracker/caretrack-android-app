@@ -33,7 +33,7 @@ fun TrackerCard(
 ) {
     CareTrackSurfaceCard(
         modifier = modifier.fillMaxWidth().testTag("tracker-card-${tracker.deviceId}"),
-        onClick = onClick?.takeIf { tracker.isDetailsAvailable },
+        onClick = onClick,
     ) {
         Column(modifier = Modifier.padding(CareTrackTokens.spacing.large)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

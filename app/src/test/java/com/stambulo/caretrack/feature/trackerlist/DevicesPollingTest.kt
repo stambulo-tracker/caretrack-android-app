@@ -105,7 +105,7 @@ class DevicesPollingTest {
         ): Result<Unit> = error("Unexpected command")
 
         var available = true
-        var trackers = listOf(Tracker("google-id", "Google", "IDLE", "ONLINE", null, 78))
+        var trackers = listOf(Tracker("google-id", "Google", "IDLE", "ONLINE", System.currentTimeMillis(), 78))
 
         override suspend fun getTrackers(): Result<List<Tracker>> =
             if (available) Result.success(trackers) else Result.failure(IllegalStateException("Unavailable"))

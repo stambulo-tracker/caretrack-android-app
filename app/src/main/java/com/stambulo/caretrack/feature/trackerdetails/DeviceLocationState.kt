@@ -18,7 +18,7 @@ fun locationFreshness(
     nowMillis: Long,
 ): LocationFreshness =
     when {
-        point.timestamp > nowMillis + FUTURE_TOLERANCE_MS -> LocationFreshness.Future
+        point.timestamp > nowMillis -> LocationFreshness.Future
         mode == "IDLE" -> LocationFreshness.Paused
         nowMillis - point.timestamp <= locationFreshnessWindow(mode) -> LocationFreshness.Fresh
         else -> LocationFreshness.Stale
@@ -33,7 +33,6 @@ fun locationFreshnessWindow(mode: String): Long =
     }
 
 private const val MINUTE_MS = 60_000L
-private const val FUTURE_TOLERANCE_MS = MINUTE_MS
 private const val COARSE_WINDOW_MS = 60 * MINUTE_MS
 private const val MEDIUM_WINDOW_MS = 10 * MINUTE_MS
 private const val DEFAULT_WINDOW_MS = 5 * MINUTE_MS

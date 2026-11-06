@@ -30,18 +30,33 @@ internal fun DeviceLocationCard(
     mode: String,
     onRetry: () -> Unit,
     onOpenMap: (() -> Unit)? = null,
+    isLastKnown: Boolean = false,
+    isDisconnected: Boolean = false,
 ) {
     CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(CareTrackTokens.spacing.large),
             verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
         ) {
-            Text(stringResource(R.string.location_title), style = CareTrackTokens.typography.sectionTitle)
+            Text(
+                stringResource(if (isLastKnown) R.string.location_last_known else R.string.location_title),
+                style = CareTrackTokens.typography.sectionTitle,
+            )
             if (state.isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             val point = state.point
             if (point != null) {
                 LocationCoordinates(point)
-                LocationFreshnessStatus(point, mode, state.evaluatedAtMillis)
+                if (isLastKnown) {
+                    Text(stringResource(R.string.location_last_known_warning), color = CareTrackTokens.colors.negative)
+                    if (isDisconnected) {
+                        Text(
+                            stringResource(R.string.location_device_disconnected),
+                            color = CareTrackTokens.colors.negative,
+                        )
+                    }
+                } else {
+                    LocationFreshnessStatus(point, mode, state.evaluatedAtMillis)
+                }
             } else if (!state.isLoading && !state.hasError) {
                 Text(stringResource(R.string.location_empty), style = CareTrackTokens.typography.body)
             } else if (state.isLoading) {

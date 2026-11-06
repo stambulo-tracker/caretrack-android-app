@@ -71,7 +71,7 @@ class DeviceObservationTest {
         }
 
         override suspend fun getTrackers(): Result<List<Tracker>> =
-            Result.success(listOf(Tracker("first", "Phone", "IDLE", "ONLINE", null, null)))
+            Result.success(listOf(Tracker("first", "Phone", "IDLE", "ONLINE", System.currentTimeMillis(), null)))
 
         override suspend fun checkHealth() = Result.success(Unit)
 

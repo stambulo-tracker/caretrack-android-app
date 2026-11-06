@@ -17,6 +17,7 @@ import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.devicemap.DeviceMapScreen
 import com.stambulo.caretrack.feature.devicemap.DevicePositionMap
+import com.stambulo.caretrack.feature.devicemap.MapPositionKind
 import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
 
@@ -30,27 +31,29 @@ fun DevicesRoute(
     onObservedDeviceChange: (String?) -> Unit = {},
     locationState: DeviceLocationState = DeviceLocationState(),
     onLocationRetry: () -> Unit = {},
-    mapContent: @Composable (DeviceLocation, Modifier) -> Unit = { point, modifier ->
-        DevicePositionMap(point, modifier)
+    mapContent: @Composable (DeviceLocation, MapPositionKind, Modifier) -> Unit = { point, kind, modifier ->
+        DevicePositionMap(point, modifier, positionKind = kind)
     },
 ) {
     val context = LocalContext.current
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
+    var mapFromList by rememberSaveable { mutableStateOf(false) }
     val deviceId = selectedDeviceId
     DisposableEffect(deviceId) {
         onObservedDeviceChange(deviceId)
         onDispose { onObservedDeviceChange(null) }
     }
     BackHandler(enabled = deviceId != null) {
-        if (mapOpen) mapOpen = false else selectedDeviceId = null
+        if (mapOpen && !mapFromList) mapOpen = false else selectedDeviceId = null
     }
     if (deviceId == null) {
         DevicesScreen(
             state = state,
             onDeviceClick = {
                 selectedDeviceId = it
-                mapOpen = false
+                mapFromList = state.findDevice(it)?.isDetailsAvailable != true
+                mapOpen = mapFromList
             },
             onRetry = onRetry,
             onRefresh = onRefresh,
@@ -59,12 +62,13 @@ fun DevicesRoute(
         DeviceMapScreen(
             device = state.findDevice(deviceId),
             locationState = locationState.takeIf { it.deviceId == deviceId } ?: DeviceLocationState(deviceId),
-            onBack = { mapOpen = false },
+            onBack = { if (mapFromList) selectedDeviceId = null else mapOpen = false },
             onRetry = onLocationRetry,
             onHistory = {
                 Toast.makeText(context, R.string.history_not_implemented, Toast.LENGTH_SHORT).show()
             },
             mapContent = mapContent,
+            isBackendAvailable = state.isBackendAvailable,
         )
     } else {
         DeviceDetailsScreen(
