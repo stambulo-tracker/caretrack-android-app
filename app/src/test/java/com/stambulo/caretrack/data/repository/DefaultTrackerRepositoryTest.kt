@@ -10,6 +10,22 @@ import org.junit.Test
 
 class DefaultTrackerRepositoryTest {
     @Test
+    fun `preserves backend app version`() =
+        runBlocking {
+            val repository =
+                DefaultTrackerRepository(FakeTrackerApi(listOf(TrackerDto(deviceId = "phone", appVersion = "3.2.1"))))
+
+            assertEquals(
+                "3.2.1",
+                repository
+                    .getTrackers()
+                    .getOrThrow()
+                    .single()
+                    .appVersion,
+            )
+        }
+
+    @Test
     fun `maps API response and keeps optional values nullable`() =
         runBlocking {
             val repository =

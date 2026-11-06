@@ -11,6 +11,7 @@ data class Tracker(
     val connectionStatus: String?,
     val lastSeenAt: Long?,
     val batteryLevel: Int?,
+    val appVersion: String? = null,
 )
 
 interface TrackerRepository {
@@ -86,5 +87,6 @@ private fun TrackerDto.toTrackerOrNull(): Tracker? {
         connectionStatus = connectionStatus,
         lastSeenAt = lastSeenAt,
         batteryLevel = batteryLevel,
+        appVersion = appVersion,
     )
 }

@@ -277,6 +277,7 @@ class DevicesViewModel(
             batteryLabel = tracker.batteryLevel?.let { "$it%" } ?: "Нет данных",
             trackingModeLabel = tracker.trackingMode?.takeIf(String::isNotBlank) ?: "Нет данных",
             illustration = tracker.deviceId.toIllustration(),
+            appVersion = tracker.appVersion?.takeIf(String::isNotBlank),
         )
 
     private fun formatLastSeen(timestamp: Long): String {

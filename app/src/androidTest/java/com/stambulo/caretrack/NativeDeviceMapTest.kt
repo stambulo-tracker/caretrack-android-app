@@ -42,6 +42,7 @@ class NativeDeviceMapTest {
                     DeviceLocationState("test", point, false, evaluatedAtMillis = point.timestamp),
                     {},
                     {},
+                    onHistory = {},
                     mapContent = { value, modifier -> DevicePositionMap(value, modifier, style) },
                 )
             }

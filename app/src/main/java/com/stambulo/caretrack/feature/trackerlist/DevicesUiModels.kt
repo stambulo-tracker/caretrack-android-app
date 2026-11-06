@@ -21,6 +21,7 @@ data class TrackerListItemUiModel(
     val batteryLabel: String,
     val trackingModeLabel: String,
     val illustration: DeviceIllustration = DeviceIllustration.Lavender,
+    val appVersion: String? = null,
 ) {
     val isDetailsAvailable: Boolean
         get() = connectionState == TrackerConnectionUiState.Online

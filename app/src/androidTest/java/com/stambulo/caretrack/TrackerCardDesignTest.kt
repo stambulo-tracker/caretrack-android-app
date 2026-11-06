@@ -44,7 +44,7 @@ class TrackerCardDesignTest {
                 }
             }
         }
-        listOf("IDLE · Стоп", "COARSE · 30 мин", "MEDIUM · 5 мин", "PRECISE · 30 сек").forEach {
+        listOf("IDLE · 1 час", "COARSE · 10 мин", "MEDIUM · 2 мин", "PRECISE · 10 сек").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.onNodeWithText("Режим:", substring = true).assertDoesNotExist()
@@ -60,9 +60,9 @@ class TrackerCardDesignTest {
                 }
             }
         }
-        compose.onNodeWithText("PRECISE · 30 сек").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 10 сек").assertIsDisplayed()
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("PRECISE · 30 сек").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        compose.onNodeWithText("PRECISE · 10 сек").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         assertFalse(results.single().hasVisualOverflow)
         compose.onNodeWithText("78%").assertIsDisplayed()
         saveScreenshot("tracking-card-narrow-v2.png")

@@ -38,12 +38,13 @@ internal fun DeviceMapScreen(
     locationState: DeviceLocationState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onHistory: () -> Unit,
     mapContent: @Composable (DeviceLocation, Modifier) -> Unit,
 ) {
     val panelHeight = (LocalConfiguration.current.screenHeightDp.dp * PANEL_FRACTION).coerceIn(96.dp, 240.dp)
     CareTrackScreen {
         Column(Modifier.fillMaxSize()) {
-            MapHeader(device?.name, onBack)
+            MapHeader(device?.name, onBack, onHistory)
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val point = locationState.point
                 when {
@@ -69,6 +70,7 @@ internal fun DeviceMapScreen(
 private fun MapHeader(
     name: String?,
     onBack: () -> Unit,
+    onHistory: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(CareTrackTokens.spacing.small),
@@ -82,6 +84,9 @@ private fun MapHeader(
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.device_tab_map), style = CareTrackTokens.typography.sectionTitle)
             name?.let { Text(it, style = CareTrackTokens.typography.caption) }
+        }
+        TextButton(onClick = onHistory) {
+            Text(stringResource(R.string.device_history))
         }
     }
 }
