@@ -2,6 +2,7 @@
 
 package com.stambulo.caretrack.feature.trackerlist
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -10,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.stambulo.caretrack.R
 import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.devicemap.DeviceMapScreen
@@ -31,6 +34,7 @@ fun DevicesRoute(
         DevicePositionMap(point, modifier)
     },
 ) {
+    val context = LocalContext.current
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
     val deviceId = selectedDeviceId
@@ -57,6 +61,9 @@ fun DevicesRoute(
             locationState = locationState.takeIf { it.deviceId == deviceId } ?: DeviceLocationState(deviceId),
             onBack = { mapOpen = false },
             onRetry = onLocationRetry,
+            onHistory = {
+                Toast.makeText(context, R.string.history_not_implemented, Toast.LENGTH_SHORT).show()
+            },
             mapContent = mapContent,
         )
     } else {

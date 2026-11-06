@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,14 +15,18 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
 import com.stambulo.caretrack.data.repository.TrackingMode
+import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 import com.stambulo.caretrack.feature.trackerlist.DevicesRoute
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
 import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
@@ -50,7 +57,20 @@ class DevicesNavigationTest {
         val screenshotFile = File(cacheDir, "device-details.png")
         screenshotFile.outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         compose.onNodeWithText("OPPO").assertDoesNotExist()
-        compose.onNodeWithText("Запросить геопозицию").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Быстрые действия").assertDoesNotExist()
+        compose.onNodeWithText("Диагностика и статус").assertDoesNotExist()
+        compose.onNodeWithText("Версия 2.3.4").assertIsDisplayed()
+        compose.onAllNodesWithText("Google").assertCountEquals(1)
+        val overview = compose.onNodeWithTag("device-overview").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(overview.height <= 190 * compose.activity.resources.displayMetrics.density)
+        val header = compose.onNodeWithTag("device-details-header").fetchSemanticsNode().boundsInRoot
+        val battery = compose.onNodeWithText("78%").fetchSemanticsNode().boundsInRoot
+        val name = compose.onNodeWithText("Google").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(battery.left > name.right)
+        org.junit.Assert.assertTrue(battery.top >= header.top && battery.bottom <= header.bottom)
+        val frequency = compose.onNodeWithText("Частота обновлений").fetchSemanticsNode().boundsInRoot
+        val location = compose.onNodeWithText("Последняя геопозиция").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(frequency.bottom < location.top)
         compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
         compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
         compose.onNodeWithText("OPPO").performScrollTo().performClick()
@@ -83,7 +103,7 @@ class DevicesNavigationTest {
         compose.onNodeWithText("Offline tracker").assertIsDisplayed()
         compose.onNodeWithText("Офлайн").assertIsDisplayed()
         compose.onNodeWithText("24%").assertDoesNotExist()
-        compose.onNodeWithText("PRECISE · 30 сек").assertDoesNotExist()
+        compose.onNodeWithText("PRECISE · 10 сек").assertDoesNotExist()
     }
 
     @Test
@@ -92,7 +112,7 @@ class DevicesNavigationTest {
         showRoute()
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("78%").assertIsDisplayed()
-        compose.onNodeWithText("PRECISE · 30 сек").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 10 сек").assertIsDisplayed()
 
         compose.runOnIdle {
             state.value =
@@ -107,14 +127,14 @@ class DevicesNavigationTest {
         }
         compose.onNodeWithTag("tracker-card-google-id").assertHasNoClickAction()
         compose.onNodeWithText("78%").assertDoesNotExist()
-        compose.onNodeWithText("PRECISE · 30 сек").assertDoesNotExist()
+        compose.onNodeWithText("PRECISE · 10 сек").assertDoesNotExist()
 
         compose.runOnIdle {
             state.value = DevicesUiState.Content(listOf(google))
         }
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("78%").assertIsDisplayed()
-        compose.onNodeWithText("PRECISE · 30 сек").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 10 сек").assertIsDisplayed()
     }
 
     @Test
@@ -152,6 +172,7 @@ class DevicesNavigationTest {
         compose.onNodeWithContentDescription("COARSE").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("google-id" to TrackingMode.COARSE, sent) }
         compose.onNodeWithContentDescription("PRECISE").assertIsSelected()
+        compose.onNodeWithTag("device-confirmed-mode").assertContentDescriptionEquals("Подтверждённый режим: PRECISE")
         compose.onNodeWithText("PRECISE → COARSE").assertIsDisplayed()
         compose.onNodeWithTag("mode-command-elapsed").assertIsDisplayed()
         compose.onNodeWithContentDescription("COARSE").assertIsNotEnabled()
@@ -160,6 +181,7 @@ class DevicesNavigationTest {
             commands.value = mapOf("google-id" to ModeCommandState(TrackingMode.COARSE, ModeCommandPhase.Confirmed))
         }
         compose.onNodeWithContentDescription("COARSE").assertIsSelected()
+        compose.onNodeWithTag("device-confirmed-mode").assertContentDescriptionEquals("Подтверждённый режим: COARSE")
         compose.onNodeWithText("COARSE ✓").assertIsDisplayed()
         compose.onNodeWithTag("mode-command-elapsed").assertDoesNotExist()
         compose.onNodeWithContentDescription("IDLE").assertHasClickAction()
@@ -171,6 +193,36 @@ class DevicesNavigationTest {
         compose.setContent {
             CareTrackTheme { DevicesRoute(state = state.value, onRetry = {}) }
         }
+    }
+
+    @Test
+    fun longNameAndMissingMetadataKeepHeaderUsable() {
+        val longName = "OPPO CPH2743 " + "Long device name ".repeat(8)
+        compose.setContent {
+            CareTrackTheme {
+                DeviceDetailsScreen(
+                    deviceId = google.deviceId,
+                    state =
+                        DevicesUiState.Content(
+                            listOf(google.copy(name = longName, appVersion = null, batteryLabel = "Нет данных")),
+                            isBackendAvailable = false,
+                        ),
+                    onBack = {},
+                    onRetry = {},
+                )
+            }
+        }
+        compose.onAllNodesWithText(longName).assertCountEquals(1)
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(longName).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+        org.junit.Assert.assertTrue(layouts.single().isLineEllipsized(0))
+        compose.onNodeWithTag("device-details-battery").assertIsDisplayed()
+        compose.onNodeWithText("78%").assertDoesNotExist()
+        compose.onNodeWithText("Версия: нет данных").assertIsDisplayed()
+        compose.onNodeWithText("Сервер недоступен").assertIsDisplayed()
+        compose.onNodeWithText("Онлайн").assertIsDisplayed()
+        compose.onNodeWithContentDescription("COARSE").assertIsNotEnabled()
     }
 
     @Test
@@ -204,5 +256,6 @@ class DevicesNavigationTest {
         lastSeenLabel = "Нет данных",
         batteryLabel = battery,
         trackingModeLabel = "PRECISE",
+        appVersion = "2.3.4",
     )
 }

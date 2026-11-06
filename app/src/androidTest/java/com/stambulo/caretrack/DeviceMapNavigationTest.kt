@@ -41,6 +41,10 @@ class DeviceMapNavigationTest {
         compose.onNodeWithText("Phone").performClick()
         compose.onNodeWithText("Карта", useUnmergedTree = true).performClick()
         compose.onNodeWithText("marker:47.01,28.86").assertIsDisplayed()
+        repeat(2) {
+            compose.onNodeWithText("История").performClick()
+            compose.onNodeWithText("marker:47.01,28.86").assertIsDisplayed()
+        }
         compose.runOnIdle {
             assertEquals("phone", observed.last())
             location.value = location.value.copy(point = point.copy(latitude = 47.02))

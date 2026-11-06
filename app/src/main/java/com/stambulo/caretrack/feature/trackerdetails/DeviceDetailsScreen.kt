@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,11 +18,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
 import com.stambulo.caretrack.designtokens.CareTrackTokens
@@ -74,18 +77,7 @@ fun DeviceDetailsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val backLabel = stringResource(R.string.device_back)
-                    TextButton(
-                        onClick = onBack,
-                        modifier = Modifier.semantics { contentDescription = backLabel },
-                    ) { Text("‹", style = CareTrackTokens.typography.screenTitle) }
-                    Text(
-                        device?.name ?: stringResource(R.string.device_details_title),
-                        style = CareTrackTokens.typography.screenTitle,
-                        color = CareTrackTokens.colors.textPrimary,
-                    )
-                }
+                DeviceHeader(device, onBack)
             }
             if (!state.isBackendAvailable) {
                 item {
@@ -95,8 +87,7 @@ fun DeviceDetailsScreen(
             if (device == null) {
                 item { UnavailableDevice(state, onRetry) }
             } else {
-                item { DeviceOverview(device) }
-                item { DeviceLocationCard(locationState, device.trackingModeLabel, onLocationRetry, onOpenMap) }
+                item { DeviceOverview(device, onOpenMap) }
                 item {
                     TrackingModes(
                         device.trackingModeLabel,
@@ -105,18 +96,54 @@ fun DeviceDetailsScreen(
                         onTrackingModeChange,
                     )
                 }
-                item { QuickActions(onOpenMap) }
-                item { Diagnostics() }
-                item {
-                    Text(
-                        stringResource(R.string.device_id_value, device.deviceId),
-                        style = CareTrackTokens.typography.caption,
-                        color = CareTrackTokens.colors.textMuted,
-                    )
-                }
+                item { DeviceLocationCard(locationState, device.trackingModeLabel, onLocationRetry) }
             }
         }
         DetailsBottomNavigation(onBack, onOpenMap, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun DeviceHeader(
+    device: TrackerListItemUiModel?,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag("device-details-header"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
+    ) {
+        val backLabel = stringResource(R.string.device_back)
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.semantics { contentDescription = backLabel },
+        ) { Text("‹", style = CareTrackTokens.typography.screenTitle) }
+        Text(
+            device?.name ?: stringResource(R.string.device_details_title),
+            modifier = Modifier.weight(1f),
+            style = CareTrackTokens.typography.sectionTitle,
+            color = CareTrackTokens.colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        device?.let {
+            Row(
+                modifier = Modifier.testTag("device-details-battery"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.extraSmall),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_battery),
+                    contentDescription = stringResource(R.string.battery_title),
+                    modifier = Modifier.size(CareTrackTokens.sizes.iconMedium),
+                    tint = CareTrackTokens.colors.textSecondary,
+                )
+                Text(
+                    it.batteryLabel,
+                    style = CareTrackTokens.typography.caption,
+                )
+            }
+        }
     }
 }
 
@@ -200,44 +227,51 @@ private fun UnavailableDevice(
 }
 
 @Composable
-private fun DeviceOverview(device: TrackerListItemUiModel) {
-    CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(CareTrackTokens.spacing.large),
-            horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier =
-                    Modifier.size(72.dp, 108.dp),
-                contentAlignment = Alignment.Center,
+private fun DeviceOverview(
+    device: TrackerListItemUiModel,
+    onOpenMap: () -> Unit,
+) {
+    val modeDescription = stringResource(R.string.device_confirmed_mode, device.trackingModeLabel)
+    CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth().testTag("device-overview")) {
+        Column {
+            Row(
+                modifier = Modifier.padding(CareTrackTokens.spacing.large),
+                horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrackingModeIcon(device.trackingModeLabel)
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
-            ) {
-                Text(device.name, style = CareTrackTokens.typography.cardTitle)
-                CareTrackStatusIndicator(
-                    device.connectionLabel,
-                    when (device.connectionState) {
-                        TrackerConnectionUiState.Online -> CareTrackStatusTone.Positive
-                        TrackerConnectionUiState.Offline -> CareTrackStatusTone.Negative
-                        TrackerConnectionUiState.ConnectionLost -> CareTrackStatusTone.Warning
-                    },
+                TrackingModeIcon(
+                    device.trackingModeLabel,
+                    modifier =
+                        Modifier.size(44.dp).testTag("device-confirmed-mode").semantics {
+                            contentDescription = modeDescription
+                        },
                 )
-                Text(
-                    device.lastSeenLabel,
-                    style = CareTrackTokens.typography.caption,
-                    color = CareTrackTokens.colors.textMuted,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
                 ) {
-                    Text(device.batteryLabel, style = CareTrackTokens.typography.chip)
+                    CareTrackStatusIndicator(
+                        device.connectionLabel,
+                        when (device.connectionState) {
+                            TrackerConnectionUiState.Online -> CareTrackStatusTone.Positive
+                            TrackerConnectionUiState.Offline -> CareTrackStatusTone.Negative
+                            TrackerConnectionUiState.ConnectionLost -> CareTrackStatusTone.Warning
+                        },
+                    )
+                    Text(
+                        device.lastSeenLabel,
+                        style = CareTrackTokens.typography.caption,
+                        color = CareTrackTokens.colors.textMuted,
+                    )
+                    Text(
+                        device.appVersion?.let { stringResource(R.string.device_version_value, it) }
+                            ?: stringResource(R.string.device_version_unknown),
+                        style = CareTrackTokens.typography.caption,
+                    )
                 }
+            }
+            TextButton(onClick = onOpenMap, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.device_open_map))
             }
         }
     }
@@ -347,96 +381,5 @@ private fun TrackingModeOption(
             color = CareTrackTokens.colors.textMuted,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-@Composable
-private fun QuickActions(onOpenMap: () -> Unit) {
-    DetailsSection(stringResource(R.string.device_quick_actions)) {
-        ActionRow("⌖", R.string.device_request_location, "◇", R.string.device_open_map, onOpenMap)
-        ActionRow("◷", R.string.device_history, "➤", R.string.device_send_command)
-    }
-}
-
-@Composable
-private fun ActionRow(
-    leftIcon: String,
-    leftLabel: Int,
-    rightIcon: String,
-    rightLabel: Int,
-    onRightClick: (() -> Unit)? = null,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large)) {
-        listOf(leftIcon to leftLabel, rightIcon to rightLabel).forEachIndexed { index, (icon, label) ->
-            val background =
-                if (index == 0) CareTrackTokens.colors.positiveContainer else CareTrackTokens.colors.infoContainer
-            Row(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 50.dp)
-                        .background(
-                            background,
-                            RoundedCornerShape(CareTrackTokens.radii.medium),
-                        ).then(
-                            if (index == 1 && onRightClick != null) {
-                                Modifier.clickable(role = Role.Button, onClick = onRightClick)
-                            } else {
-                                Modifier.semantics(mergeDescendants = true) {
-                                    disabled()
-                                    role = Role.Button
-                                }
-                            },
-                        ).padding(CareTrackTokens.spacing.medium),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
-            ) {
-                Text(icon, color = if (index == 0) CareTrackTokens.colors.positive else CareTrackTokens.colors.info)
-                Text(
-                    stringResource(label),
-                    style = CareTrackTokens.typography.chip,
-                    color = CareTrackTokens.colors.textSecondary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Diagnostics() {
-    DetailsSection(stringResource(R.string.device_diagnostics)) {
-        DiagnosticRow("▮", R.string.device_network_signal, "⌖", R.string.device_gps)
-        DiagnosticRow("◫", R.string.device_app_version, "≈", R.string.device_connection)
-    }
-}
-
-@Composable
-private fun DiagnosticRow(
-    leftIcon: String,
-    leftLabel: Int,
-    rightIcon: String,
-    rightLabel: Int,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large)) {
-        listOf(leftIcon to leftLabel, rightIcon to rightLabel).forEach { (icon, label) ->
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
-            ) {
-                Text(icon, color = CareTrackTokens.colors.textMuted)
-                Column {
-                    Text(
-                        stringResource(label),
-                        style = CareTrackTokens.typography.chip,
-                        color = CareTrackTokens.colors.textPrimary,
-                    )
-                    Text(
-                        stringResource(R.string.device_no_data),
-                        style = CareTrackTokens.typography.caption,
-                        color = CareTrackTokens.colors.textMuted,
-                    )
-                }
-            }
-        }
     }
 }
