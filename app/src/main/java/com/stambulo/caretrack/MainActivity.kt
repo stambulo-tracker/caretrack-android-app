@@ -36,6 +36,12 @@ class MainActivity : ComponentActivity() {
                     onObservedDeviceChange = devicesViewModel::observeDevice,
                     locationState = devicesViewModel.locationState.collectAsState().value,
                     onLocationRetry = devicesViewModel::retryLocation,
+                    deleting = devicesViewModel.deleting.collectAsState().value,
+                    deleteError = devicesViewModel.deleteError.collectAsState().value,
+                    deletedDevice = devicesViewModel.deletedDevice.collectAsState().value,
+                    onDelete = devicesViewModel::deleteTracker,
+                    onClearDeleteError = devicesViewModel::clearDeleteError,
+                    onClearDeletedDevice = devicesViewModel::clearDeletedDevice,
                 )
             }
         }

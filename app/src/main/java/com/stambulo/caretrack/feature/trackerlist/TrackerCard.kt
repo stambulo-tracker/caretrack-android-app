@@ -2,6 +2,8 @@
 
 package com.stambulo.caretrack.feature.trackerlist
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,15 +27,18 @@ import com.stambulo.caretrack.uilib.component.CareTrackStatusIndicator
 import com.stambulo.caretrack.uilib.component.CareTrackStatusTone
 import com.stambulo.caretrack.uilib.component.CareTrackSurfaceCard
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackerCard(
     tracker: TrackerListItemUiModel,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     CareTrackSurfaceCard(
-        modifier = modifier.fillMaxWidth().testTag("tracker-card-${tracker.deviceId}"),
-        onClick = onClick,
+        modifier = modifier.fillMaxWidth().testTag("tracker-card-${tracker.deviceId}")
+            .then(if (onClick != null && onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier),
+        onClick = if (onLongClick == null) onClick else null,
     ) {
         Column(modifier = Modifier.padding(CareTrackTokens.spacing.large)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

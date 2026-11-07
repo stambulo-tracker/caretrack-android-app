@@ -7,6 +7,10 @@ import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
 import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
+import android.util.Log
+import com.stambulo.caretrack.BuildConfig
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,6 +35,42 @@ class DevicesViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<DevicesUiState>(DevicesUiState.Loading())
     val uiState: StateFlow<DevicesUiState> = _uiState.asStateFlow()
+
+    private var listGeneration = 0L
+    private val _deleting = MutableStateFlow<Set<String>>(emptySet())
+    val deleting = _deleting.asStateFlow()
+    private val _deleteError = MutableStateFlow<String?>(null)
+    val deleteError = _deleteError.asStateFlow()
+    private val _deletedDevice = MutableStateFlow<String?>(null)
+    val deletedDevice = _deletedDevice.asStateFlow()
+
+    fun clearDeletedDevice() { _deletedDevice.value = null }
+    fun clearDeleteError() { _deleteError.value = null }
+
+    fun deleteTracker(deviceId: String) {
+        if (_uiState.value.findDevice(deviceId)?.connectionState == null ||
+            _uiState.value.findDevice(deviceId)?.connectionState == TrackerConnectionUiState.Online
+        ) return
+        if (deviceId in _deleting.value) return
+        _deleteError.value = null
+        _deleting.value = _deleting.value + deviceId
+        viewModelScope.launch {
+            try {
+                repository.deleteTracker(deviceId).fold(
+                    onSuccess = {
+                        listGeneration++
+                        visibleDevices.remove(deviceId)
+                        publishContent(isBackendAvailable = true)
+                        _deletedDevice.value = deviceId
+                        viewModelScope.launch { performSync(isManualRefresh = true) }
+                    },
+                    onFailure = { _deleteError.value = deviceId },
+                )
+            } finally {
+                _deleting.value = _deleting.value - deviceId
+            }
+        }
+    }
 
     private var pollingJob: Job? = null
     private val requestMutex = Mutex()
@@ -109,8 +149,10 @@ class DevicesViewModel(
                 val confirmed =
                     withTimeoutOrNull(COMMAND_TIMEOUT_MS) {
                         // Renew observation before enabling tracking to avoid Safety STOP using an old lease.
-                        repository.markObserved(deviceId).getOrThrow()
-                        repository.sendTrackingMode(deviceId, mode).getOrThrow()
+                        repository.markObserved(deviceId).onFailure { logModeRequestFailure("observed", it) }.getOrThrow()
+                        repository.sendTrackingMode(deviceId, mode)
+                            .onFailure { logModeRequestFailure("command/${mode.command}", it) }
+                            .getOrThrow()
                         setModeCommand(deviceId, mode, ModeCommandPhase.Waiting)
                         var matched = false
                         while (!matched) {
@@ -202,8 +244,10 @@ class DevicesViewModel(
                 if (!locked) return
             }
             // The list endpoint checks the data path itself; /health alone cannot validate it.
+            val generation = listGeneration
             repository.getTrackers().fold(
                 onSuccess = { trackers ->
+                    if (generation != listGeneration) return@fold
                     val cutoff = clock.instant().minus(DEVICE_RETENTION).toEpochMilli()
                     visibleDevices.clear()
                     trackers
@@ -214,7 +258,7 @@ class DevicesViewModel(
                     hasLoadedSession = true
                     publishContent(isBackendAvailable = true)
                 },
-                onFailure = { publishBackendError() },
+                onFailure = { if (generation == listGeneration) publishBackendError() },
             )
         } finally {
             if (isManualRefresh) setRefreshing(false)
@@ -318,3 +362,31 @@ private fun String?.toConnectionLabel(): String =
 
 private fun String.toIllustration(): DeviceIllustration =
     DeviceIllustration.entries[(hashCode() and Int.MAX_VALUE) % DeviceIllustration.entries.size]
+
+private suspend fun logModeRequestFailure(stage: String, error: Throwable) {
+    if (BuildConfig.DEBUG) {
+        val response = (error as? ResponseException)?.response
+        val status = response?.status?.value
+        val detail = status?.let { "HTTP $it" } ?: error.javaClass.simpleName
+        val reason = if (status == 500) {
+            try {
+                val body = response.bodyAsText()
+                MODE_SERVER_ERROR.findAll(body).map { it.value }.distinct().joinToString().ifEmpty { "unclassified server error" }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                "response body unavailable"
+            }
+        } else {
+            null
+        }
+        Log.w("CareTrackMode", "POST $stage failed ($detail) ${reason.orEmpty()}")
+    }
+}
+
+private val MODE_SERVER_ERROR = Regex(
+    "duplicate key|violates foreign key|violates not-null|permission denied|does not exist|out of range|" +
+        "PSQLException|ExposedSQLException|SQLTransientConnectionException|IllegalStateException|" +
+        """(?:column|relation|function|operator|type) [a-zA-Z0-9_."() ,=<>]+ does not exist""",
+    RegexOption.IGNORE_CASE,
+)

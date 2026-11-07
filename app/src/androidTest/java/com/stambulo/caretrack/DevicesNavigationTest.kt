@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -45,6 +47,39 @@ class DevicesNavigationTest {
     private val google = device("google-id", "Google", "78%")
     private val oppo = device("oppo-id", "OPPO", "24%")
     private val state = mutableStateOf<DevicesUiState>(DevicesUiState.Content(listOf(google, oppo)))
+
+    @Test
+    fun deleteDialogCancelAndBusyConfirmation() {
+        var calls = 0
+        state.value = DevicesUiState.Content(listOf(google.copy(connectionState = TrackerConnectionUiState.Offline)))
+        val busy = mutableStateOf<Set<String>>(emptySet())
+        compose.setContent {
+            CareTrackTheme {
+                DevicesRoute(state = state.value, onRetry = {}, deleting = busy.value, onDelete = {
+                    calls++
+                    busy.value = setOf(it)
+                })
+            }
+        }
+        compose.onNodeWithTag("tracker-card-google-id").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText("Отмена").performClick()
+        assertEquals(0, calls)
+        compose.onNodeWithTag("tracker-card-google-id").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Удалить").assertIsNotEnabled()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun onlineDeviceLongPressDoesNotOpenAnythingButClickOpensDetails() {
+        showRoute()
+        compose.onNodeWithTag("tracker-card-google-id").performTouchInput { longClick() }
+        compose.onNodeWithText("Удалить трекер?").assertDoesNotExist()
+        compose.onNodeWithText("OPPO").assertIsDisplayed()
+        compose.onNodeWithTag("device-overview").assertDoesNotExist()
+        compose.onNodeWithText("Google").performClick()
+        compose.onNodeWithText("78%").assertIsDisplayed()
+    }
 
     @Test
     fun opensSelectedDeviceAndReturnsWithBackButton() {
