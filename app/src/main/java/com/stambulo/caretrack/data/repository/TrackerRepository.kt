@@ -15,6 +15,8 @@ data class Tracker(
 )
 
 interface TrackerRepository {
+    suspend fun deleteTracker(deviceId: String): Result<Unit> = Result.failure(UnsupportedOperationException())
+
     suspend fun getTrackers(): Result<List<Tracker>>
 
     suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?>
@@ -32,6 +34,17 @@ interface TrackerRepository {
 class DefaultTrackerRepository(
     private val api: TrackerApi,
 ) : TrackerRepository {
+    @Suppress("TooGenericExceptionCaught")
+    override suspend fun deleteTracker(deviceId: String): Result<Unit> =
+        try {
+            api.deleteTracker(deviceId)
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
     @Suppress("TooGenericExceptionCaught")
     override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> =
         try {

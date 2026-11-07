@@ -6,14 +6,18 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.url
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
 interface TrackerApi {
+    suspend fun deleteTracker(deviceId: String): Unit = throw UnsupportedOperationException()
+
     suspend fun getTrackers(): List<TrackerDto>
 
     suspend fun getLocations(deviceId: String): List<LocationDto>
@@ -31,6 +35,11 @@ interface TrackerApi {
 class KtorTrackerApi(
     private val client: HttpClient,
 ) : TrackerApi {
+    override suspend fun deleteTracker(deviceId: String) {
+        val response = client.delete { url { appendPathSegments("trackers", deviceId, encodeSlash = true) } }
+        check(response.status == HttpStatusCode.NoContent) { "Unexpected HTTP status: ${response.status}" }
+    }
+
     override suspend fun getLocations(deviceId: String): List<LocationDto> =
         client.get { url { appendPathSegments("locations", deviceId) } }.body()
 
