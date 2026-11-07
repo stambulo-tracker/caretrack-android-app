@@ -28,9 +28,9 @@
     <string name="device_no_data">Нет данных</string>
     <string name="device_tracking_mode">Частота обновлений</string>
     <string name="tracking_frequency_value">%1$s · %2$s</string>
-    <string name="device_mode_idle">1 час</string>
-    <string name="device_mode_coarse">10 мин</string>
-    <string name="device_mode_medium">2 мин</string>
+    <string name="device_mode_stop">без GPS</string>
+    <string name="device_mode_eco">1 час</string>
+    <string name="device_mode_coarse">5 мин</string>
     <string name="device_mode_precise">10 сек</string>
     <string name="device_version_value">Версия %1$s</string>
     <string name="device_version_unknown">Версия: нет данных</string>

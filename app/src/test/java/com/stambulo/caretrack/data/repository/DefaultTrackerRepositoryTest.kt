@@ -38,6 +38,7 @@ class DefaultTrackerRepositoryTest {
                                 trackingMode = "IDLE",
                                 connectionStatus = "OFFLINE",
                                 lastSeenAt = 1_789_212_411_481,
+                                lastLocationAt = 1_789_212_400_000,
                                 batteryLevel = 100,
                             ),
                         ),
@@ -45,7 +46,17 @@ class DefaultTrackerRepositoryTest {
                 )
 
             assertEquals(
-                listOf(Tracker("device-1", "Tracker", "IDLE", "OFFLINE", 1_789_212_411_481, 100)),
+                listOf(
+                    Tracker(
+                        "device-1",
+                        "Tracker",
+                        "IDLE",
+                        "OFFLINE",
+                        1_789_212_411_481,
+                        100,
+                        lastLocationAt = 1_789_212_400_000,
+                    ),
+                ),
                 repository.getTrackers().getOrThrow(),
             )
         }

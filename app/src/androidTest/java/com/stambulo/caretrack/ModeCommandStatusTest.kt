@@ -22,16 +22,16 @@ class ModeCommandStatusTest {
     fun timerTicksWhileWaitingAndDisappearsOnConfirmationAndErrors() {
         val state = mutableStateOf(ModeCommandState(TrackingMode.COARSE, ModeCommandPhase.Waiting, "IDLE"))
         compose.setContent { CareTrackTheme { ModeCommandStatus(state.value, "IDLE") } }
-        compose.onNodeWithText("IDLE → COARSE").assertIsDisplayed()
+        compose.onNodeWithText("STOP → ECO").assertIsDisplayed()
         val initial = timerText()
         compose.waitUntil(timeoutMillis = 3_000) { timerText() != initial }
         compose.runOnIdle { state.value = state.value.copy(phase = ModeCommandPhase.Confirmed) }
-        compose.onNodeWithText("COARSE ✓").assertIsDisplayed()
+        compose.onNodeWithText("ECO ✓").assertIsDisplayed()
         compose.onNodeWithTag("mode-command-elapsed").assertDoesNotExist()
         listOf(ModeCommandPhase.Failed, ModeCommandPhase.TimedOut).forEach { phase ->
             compose.runOnIdle { state.value = state.value.copy(phase = phase) }
             compose.onNodeWithTag("mode-command-elapsed").assertDoesNotExist()
-            compose.onNodeWithText("COARSE ✓").assertDoesNotExist()
+            compose.onNodeWithText("ECO ✓").assertDoesNotExist()
         }
     }
 

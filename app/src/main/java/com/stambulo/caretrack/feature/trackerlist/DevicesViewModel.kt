@@ -265,7 +265,9 @@ class DevicesViewModel(
                         .filter { tracker ->
                             // Server heartbeat time may be ahead of the Observer clock.
                             tracker.lastSeenAt?.let { it > 0 && it >= cutoff } == true
-                        }.forEach { visibleDevices[it.deviceId] = toUiModel(it) }
+                        }.map(::toUiModel)
+                        .sortedWith(trackerDisplayComparator)
+                        .forEach { visibleDevices[it.deviceId] = it }
                     hasLoadedSession = true
                     publishContent(isBackendAvailable = true)
                 },
@@ -332,6 +334,7 @@ class DevicesViewModel(
             trackingModeLabel = tracker.trackingMode?.takeIf(String::isNotBlank) ?: "Нет данных",
             illustration = tracker.deviceId.toIllustration(),
             appVersion = tracker.appVersion?.takeIf(String::isNotBlank),
+            lastLocationAt = tracker.lastLocationAt,
         )
 
     private fun formatLastSeen(timestamp: Long): String {

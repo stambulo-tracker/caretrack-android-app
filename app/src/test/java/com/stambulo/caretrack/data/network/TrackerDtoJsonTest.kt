@@ -17,6 +17,7 @@ class TrackerDtoJsonTest {
                   "trackingMode":"IDLE",
                   "connectionStatus":"OFFLINE",
                   "lastSeenAt":1789212411481,
+                  "lastLocationAt":1789212400000,
                   "lastObservedAt":null,
                   "batteryLevel":100,
                   "appVersion":"1.0"
@@ -28,6 +29,14 @@ class TrackerDtoJsonTest {
         assertEquals("47377389-b268-4d3c-81c8-340740afdce9", trackers.single().deviceId)
         assertEquals("OFFLINE", trackers.single().connectionStatus)
         assertEquals(100, trackers.single().batteryLevel)
+        assertEquals(1_789_212_400_000, trackers.single().lastLocationAt)
         assertNull(trackers.single().lastObservedAt)
+    }
+
+    @Test
+    fun `missing last location timestamp remains compatible`() {
+        val tracker = Json.decodeFromString<TrackerDto>("""{"deviceId":"old-server"}""")
+
+        assertNull(tracker.lastLocationAt)
     }
 }

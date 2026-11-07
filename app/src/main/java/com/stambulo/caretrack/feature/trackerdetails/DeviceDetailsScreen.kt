@@ -44,6 +44,9 @@ import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
 import com.stambulo.caretrack.feature.trackerlist.TrackingModeIcon
 import com.stambulo.caretrack.feature.trackerlist.findDevice
+import com.stambulo.caretrack.feature.trackerlist.modeUi
+import com.stambulo.caretrack.feature.trackerlist.toTrackingModeUiLabel
+import com.stambulo.caretrack.feature.trackerlist.trackingModeUiValues
 import com.stambulo.caretrack.uilib.component.CareTrackScreen
 import com.stambulo.caretrack.uilib.component.CareTrackStateKind
 import com.stambulo.caretrack.uilib.component.CareTrackStatePane
@@ -231,7 +234,8 @@ private fun DeviceOverview(
     device: TrackerListItemUiModel,
     onOpenMap: () -> Unit,
 ) {
-    val modeDescription = stringResource(R.string.device_confirmed_mode, device.trackingModeLabel)
+    val modeDescription =
+        stringResource(R.string.device_confirmed_mode, device.trackingModeLabel.toTrackingModeUiLabel())
     CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth().testTag("device-overview")) {
         Column {
             Row(
@@ -293,16 +297,6 @@ private fun DetailsSection(
     }
 }
 
-private enum class TrackingMode(
-    val label: String,
-    val description: Int,
-) {
-    IDLE("IDLE", R.string.device_mode_idle),
-    COARSE("COARSE", R.string.device_mode_coarse),
-    MEDIUM("MEDIUM", R.string.device_mode_medium),
-    PRECISE("PRECISE", R.string.device_mode_precise),
-}
-
 @Composable
 private fun TrackingModes(
     currentMode: String,
@@ -315,11 +309,11 @@ private fun TrackingModes(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
         ) {
-            TrackingMode.entries.forEach { mode ->
-                TrackingModeOption(mode, mode.name == currentMode, enabled, onModeChange, Modifier.weight(1f))
+            trackingModeUiValues.forEach { mode ->
+                TrackingModeOption(mode, mode.mode.name == currentMode, enabled, onModeChange, Modifier.weight(1f))
             }
         }
-        if (TrackingMode.entries.none { it.name == currentMode }) {
+        if (currentMode.modeUi() == null) {
             Text(
                 stringResource(R.string.tracking_mode_value, currentMode),
                 style = CareTrackTokens.typography.caption,
@@ -332,7 +326,7 @@ private fun TrackingModes(
 
 @Composable
 private fun TrackingModeOption(
-    mode: TrackingMode,
+    mode: com.stambulo.caretrack.feature.trackerlist.TrackingModeVisuals,
     active: Boolean,
     enabled: Boolean,
     onModeChange: (CommandMode) -> Unit,
@@ -359,7 +353,7 @@ private fun TrackingModeOption(
                     selected = active,
                     enabled = enabled && !active,
                     role = Role.RadioButton,
-                    onClick = { onModeChange(CommandMode.valueOf(mode.name)) },
+                    onClick = { onModeChange(mode.mode) },
                 ).heightIn(min = 116.dp)
                 .background(
                     background,
@@ -368,15 +362,15 @@ private fun TrackingModeOption(
                     outline,
                 ).semantics {
                     selected = active
-                    contentDescription = mode.name
+                    contentDescription = mode.label
                 }.padding(vertical = CareTrackTokens.spacing.large),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.small),
     ) {
-        TrackingModeIcon(mode.name, modifier = Modifier.size(32.dp), color = color)
+        TrackingModeIcon(mode.mode.name, modifier = Modifier.size(32.dp), color = color)
         Text(mode.label, style = CareTrackTokens.typography.chip, color = color)
         Text(
-            stringResource(mode.description),
+            stringResource(mode.intervalLabel),
             style = CareTrackTokens.typography.caption,
             color = CareTrackTokens.colors.textMuted,
             textAlign = TextAlign.Center,
