@@ -44,7 +44,7 @@ class TrackerCardDesignTest {
                 }
             }
         }
-        listOf("IDLE · 1 час", "COARSE · 10 мин", "MEDIUM · 2 мин", "PRECISE · 10 сек").forEach {
+        listOf("STOP · без GPS", "ECO · 1 час", "COARSE · 5 мин", "PRECISE · 10 сек").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.onNodeWithText("Режим:", substring = true).assertDoesNotExist()

@@ -15,7 +15,39 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
+import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.designtokens.CareTrackTokens
+
+internal data class TrackingModeVisuals(
+    val mode: TrackingMode,
+    val label: String,
+    val intervalLabel: Int,
+    val icon: Int,
+)
+
+internal val trackingModeUiValues =
+    listOf(
+        TrackingModeVisuals(TrackingMode.IDLE, "STOP", R.string.device_mode_stop, R.drawable.tracking_mode_idle),
+        TrackingModeVisuals(TrackingMode.COARSE, "ECO", R.string.device_mode_eco, R.drawable.tracking_mode_coarse),
+        TrackingModeVisuals(
+            TrackingMode.MEDIUM,
+            "COARSE",
+            R.string.device_mode_coarse,
+            R.drawable.tracking_mode_medium,
+        ),
+        TrackingModeVisuals(
+            TrackingMode.PRECISE,
+            "PRECISE",
+            R.string.device_mode_precise,
+            R.drawable.tracking_mode_precise,
+        ),
+    )
+
+internal fun TrackingMode.toUi(): TrackingModeVisuals = trackingModeUiValues.first { it.mode == this }
+
+internal fun String.modeUi(): TrackingModeVisuals? = trackingModeUiValues.firstOrNull { it.mode.name == this }
+
+internal fun String.toTrackingModeUiLabel(): String = modeUi()?.label ?: this
 
 @Composable
 internal fun TrackingModeIcon(
@@ -23,14 +55,7 @@ internal fun TrackingModeIcon(
     modifier: Modifier = Modifier,
     color: Color = CareTrackTokens.colors.positive,
 ) {
-    val drawable =
-        when (mode) {
-            "IDLE" -> R.drawable.tracking_mode_idle
-            "COARSE" -> R.drawable.tracking_mode_coarse
-            "MEDIUM" -> R.drawable.tracking_mode_medium
-            "PRECISE" -> R.drawable.tracking_mode_precise
-            else -> null
-        }
+    val drawable = mode?.modeUi()?.icon
     Box(modifier = modifier.size(44.dp), contentAlignment = Alignment.Center) {
         if (drawable == null) {
             Text("—", color = CareTrackTokens.colors.textMuted)
@@ -47,14 +72,10 @@ internal fun TrackingModeIcon(
 
 @Composable
 internal fun trackingFrequencyLabel(mode: String): String {
-    val interval =
-        when (mode) {
-            "IDLE" -> R.string.device_mode_idle
-            "COARSE" -> R.string.device_mode_coarse
-            "MEDIUM" -> R.string.device_mode_medium
-            "PRECISE" -> R.string.device_mode_precise
-            else -> null
-        }
-    val intervalLabel = interval?.let { stringResource(it) }
-    return if (intervalLabel == null) mode else stringResource(R.string.tracking_frequency_value, mode, intervalLabel)
+    val presentation = mode.modeUi() ?: return mode
+    return stringResource(
+        R.string.tracking_frequency_value,
+        presentation.label,
+        stringResource(presentation.intervalLabel),
+    )
 }

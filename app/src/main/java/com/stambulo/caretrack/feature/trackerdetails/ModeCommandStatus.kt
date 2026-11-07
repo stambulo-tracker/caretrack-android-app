@@ -21,6 +21,8 @@ import com.stambulo.caretrack.R
 import com.stambulo.caretrack.designtokens.CareTrackTokens
 import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
 import com.stambulo.caretrack.feature.trackerlist.ModeCommandState
+import com.stambulo.caretrack.feature.trackerlist.toTrackingModeUiLabel
+import com.stambulo.caretrack.feature.trackerlist.toUi
 import kotlinx.coroutines.delay
 
 @Composable
@@ -38,7 +40,7 @@ internal fun ModeCommandStatus(
                 else -> R.string.mode_command_timeout
             }
         Text(
-            stringResource(message, command.mode.name),
+            stringResource(message, command.mode.toUi().label),
             style = CareTrackTokens.typography.caption,
             color =
                 if (command.phase == ModeCommandPhase.Confirmed) {
@@ -56,7 +58,7 @@ private fun PendingModeCommand(
     currentMode: String,
 ) {
     var seconds by remember(command.requestedAtMillis) { mutableLongStateOf(command.elapsedSeconds()) }
-    val previousMode = command.previousMode ?: currentMode
+    val previousMode = (command.previousMode ?: currentMode).toTrackingModeUiLabel()
     LaunchedEffect(command.requestedAtMillis) {
         while (true) {
             seconds = command.elapsedSeconds()
@@ -69,7 +71,7 @@ private fun PendingModeCommand(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.mode_command_transition, previousMode, command.mode.name),
+            text = stringResource(R.string.mode_command_transition, previousMode, command.mode.toUi().label),
             modifier = Modifier.weight(1f),
             style = CareTrackTokens.typography.label,
             color = CareTrackTokens.colors.textSecondary,

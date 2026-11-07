@@ -9,6 +9,7 @@ data class TrackerDto(
     val trackingMode: String? = null,
     val connectionStatus: String? = null,
     val lastSeenAt: Long? = null,
+    val lastLocationAt: Long? = null,
     val lastObservedAt: Long? = null,
     val batteryLevel: Int? = null,
     val appVersion: String? = null,

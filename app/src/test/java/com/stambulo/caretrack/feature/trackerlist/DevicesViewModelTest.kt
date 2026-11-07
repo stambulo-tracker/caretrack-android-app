@@ -89,10 +89,10 @@ class DevicesViewModelTest {
                 repository.result = Result.success(listOf(tracker("a", "OFFLINE"), tracker("b")))
                 vm.pollNowForTest()
                 runCurrent()
-                assertEquals(listOf("a", "b"), vm.visibleIds())
+                assertEquals(listOf("b", "a"), vm.visibleIds())
                 vm.refresh()
                 runCurrent()
-                assertEquals(listOf("a", "b"), vm.visibleIds())
+                assertEquals(listOf("b", "a"), vm.visibleIds())
             } finally {
                 vm.onStop()
             }
@@ -247,19 +247,46 @@ class DevicesViewModelTest {
             val vm = DevicesViewModel(repository, clock = clock)
             try {
                 runCurrent()
-                assertEquals(listOf("recent", "boundary", "online", "twelve-days", "future"), vm.visibleIds())
+                assertEquals(listOf("future", "online", "boundary", "recent", "twelve-days"), vm.visibleIds())
                 clock.current = now.plusMillis(1)
                 vm.pollNowForTest()
                 runCurrent()
-                assertEquals(listOf("recent", "online", "twelve-days", "future"), vm.visibleIds())
+                assertEquals(listOf("future", "online", "recent", "twelve-days"), vm.visibleIds())
                 clock.current = now.plusMillis(2)
                 vm.refresh()
                 runCurrent()
-                assertEquals(listOf("online", "twelve-days", "future"), vm.visibleIds())
+                assertEquals(listOf("future", "online", "twelve-days"), vm.visibleIds())
                 repository.result = Result.success(emptyList())
                 vm.pollNowForTest()
                 runCurrent()
                 assertTrue(vm.visibleIds().isEmpty())
+            } finally {
+                vm.onStop()
+            }
+        }
+
+    @Test
+    fun `display order remains deterministic after polling returns another input order`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val now = System.currentTimeMillis()
+            val trackers =
+                listOf(
+                    Tracker("offline-old", "Zulu", "IDLE", "OFFLINE", now, 80, lastLocationAt = 100),
+                    Tracker("online-z", "Zulu", "IDLE", "ONLINE", now, 80),
+                    Tracker("lost-new", "Alpha", "IDLE", "CONNECTION_LOST", now, 80, lastLocationAt = 200),
+                    Tracker("online-a", "alpha", "IDLE", "ONLINE", now, 80),
+                )
+            val repository = FakeRepository(Result.success(trackers))
+            val vm = DevicesViewModel(repository)
+            try {
+                runCurrent()
+                val expected = listOf("online-a", "online-z", "lost-new", "offline-old")
+                assertEquals(expected, vm.visibleIds())
+
+                repository.result = Result.success(trackers.reversed())
+                vm.pollNowForTest()
+                runCurrent()
+                assertEquals(expected, vm.visibleIds())
             } finally {
                 vm.onStop()
             }

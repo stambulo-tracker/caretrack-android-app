@@ -204,21 +204,21 @@ class DevicesNavigationTest {
         compose.onNodeWithText("Google").performClick()
         compose.runOnIdle { assertEquals("google-id", observedDevice) }
         compose.onNodeWithContentDescription("COARSE").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals("google-id" to TrackingMode.COARSE, sent) }
+        compose.runOnIdle { assertEquals("google-id" to TrackingMode.MEDIUM, sent) }
         compose.onNodeWithContentDescription("PRECISE").assertIsSelected()
         compose.onNodeWithTag("device-confirmed-mode").assertContentDescriptionEquals("Подтверждённый режим: PRECISE")
         compose.onNodeWithText("PRECISE → COARSE").assertIsDisplayed()
         compose.onNodeWithTag("mode-command-elapsed").assertIsDisplayed()
         compose.onNodeWithContentDescription("COARSE").assertIsNotEnabled()
         compose.runOnIdle {
-            state.value = DevicesUiState.Content(listOf(google.copy(trackingModeLabel = "COARSE"), oppo))
-            commands.value = mapOf("google-id" to ModeCommandState(TrackingMode.COARSE, ModeCommandPhase.Confirmed))
+            state.value = DevicesUiState.Content(listOf(google.copy(trackingModeLabel = "MEDIUM"), oppo))
+            commands.value = mapOf("google-id" to ModeCommandState(TrackingMode.MEDIUM, ModeCommandPhase.Confirmed))
         }
         compose.onNodeWithContentDescription("COARSE").assertIsSelected()
         compose.onNodeWithTag("device-confirmed-mode").assertContentDescriptionEquals("Подтверждённый режим: COARSE")
         compose.onNodeWithText("COARSE ✓").assertIsDisplayed()
         compose.onNodeWithTag("mode-command-elapsed").assertDoesNotExist()
-        compose.onNodeWithContentDescription("IDLE").assertHasClickAction()
+        compose.onNodeWithContentDescription("STOP").assertHasClickAction()
         compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(null, observedDevice) }
     }
