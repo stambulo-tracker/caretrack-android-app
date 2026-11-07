@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
 import com.stambulo.caretrack.data.repository.TrackingMode
@@ -45,6 +47,39 @@ class DevicesNavigationTest {
     private val google = device("google-id", "Google", "78%")
     private val oppo = device("oppo-id", "OPPO", "24%")
     private val state = mutableStateOf<DevicesUiState>(DevicesUiState.Content(listOf(google, oppo)))
+
+    @Test
+    fun deleteDialogCancelAndBusyConfirmation() {
+        var calls = 0
+        state.value = DevicesUiState.Content(listOf(google.copy(connectionState = TrackerConnectionUiState.Offline)))
+        val busy = mutableStateOf<Set<String>>(emptySet())
+        compose.setContent {
+            CareTrackTheme {
+                DevicesRoute(state = state.value, onRetry = {}, deleting = busy.value, onDelete = {
+                    calls++
+                    busy.value = setOf(it)
+                })
+            }
+        }
+        compose.onNodeWithTag("tracker-card-google-id").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText("Отмена").performClick()
+        assertEquals(0, calls)
+        compose.onNodeWithTag("tracker-card-google-id").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Удалить").assertIsNotEnabled()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun onlineDeviceLongPressDoesNotOpenAnythingButClickOpensDetails() {
+        showRoute()
+        compose.onNodeWithTag("tracker-card-google-id").performTouchInput { longClick() }
+        compose.onNodeWithText("Удалить трекер?").assertDoesNotExist()
+        compose.onNodeWithText("OPPO").assertIsDisplayed()
+        compose.onNodeWithTag("device-overview").assertDoesNotExist()
+        compose.onNodeWithText("Google").performClick()
+        compose.onNodeWithText("78%").assertIsDisplayed()
+    }
 
     @Test
     fun opensSelectedDeviceAndReturnsWithBackButton() {

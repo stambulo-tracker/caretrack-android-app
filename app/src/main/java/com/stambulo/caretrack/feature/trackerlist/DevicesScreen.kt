@@ -40,6 +40,7 @@ fun DevicesScreen(
     state: DevicesUiState,
     modifier: Modifier = Modifier,
     onDeviceClick: (String) -> Unit = {},
+    onDeviceLongClick: (String) -> Unit = {},
     onRetry: () -> Unit = {},
     onRefresh: () -> Unit = {},
 ) {
@@ -71,6 +72,7 @@ fun DevicesScreen(
                 devicesStateItems(
                     state = state,
                     onDeviceClick = onDeviceClick,
+                    onDeviceLongClick = onDeviceLongClick,
                     onRetry = onRetry,
                 )
             }
@@ -89,6 +91,7 @@ private fun DevicesUiState.isRefreshing(): Boolean =
 private fun LazyListScope.devicesStateItems(
     state: DevicesUiState,
     onDeviceClick: (String) -> Unit,
+    onDeviceLongClick: (String) -> Unit,
     onRetry: () -> Unit,
 ) {
     when (state) {
@@ -132,6 +135,12 @@ private fun LazyListScope.devicesStateItems(
                 TrackerCard(
                     tracker = tracker,
                     onClick = { onDeviceClick(tracker.deviceId) },
+                    onLongClick =
+                        if (tracker.connectionState != TrackerConnectionUiState.Online) {
+                            { onDeviceLongClick(tracker.deviceId) }
+                        } else {
+                            { }
+                        },
                 )
             }
         }
