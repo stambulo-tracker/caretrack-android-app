@@ -64,8 +64,7 @@ class DevicesViewModelLoadingTest {
         Tracker(
             deviceId = deviceId,
             name = deviceId,
-            trackingMode = "IDLE",
-            connectionStatus = "ONLINE",
+            online = true,
             lastSeenAt = System.currentTimeMillis(),
             batteryLevel = null,
         )
@@ -79,13 +78,6 @@ class DevicesViewModelLoadingTest {
         vararg responses: CompletableDeferred<Result<List<Tracker>>>,
     ) : TrackerRepository {
         override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
-
-        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
-
-        override suspend fun sendTrackingMode(
-            deviceId: String,
-            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-        ): Result<Unit> = error("Unexpected command")
 
         private val responses = responses.iterator()
 

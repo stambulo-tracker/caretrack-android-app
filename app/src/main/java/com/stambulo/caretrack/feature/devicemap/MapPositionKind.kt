@@ -17,7 +17,7 @@ internal fun mapPositionKind(
         device == null || point == null -> MapPositionKind.Missing
         device.connectionState != TrackerConnectionUiState.Online -> MapPositionKind.LastKnown
         point.timestamp > nowMillis -> MapPositionKind.LastKnown
-        locationFreshness(point, device.trackingModeLabel, nowMillis) == LocationFreshness.Fresh ->
+        locationFreshness(point, device.isOnline, nowMillis) == LocationFreshness.Fresh ->
             MapPositionKind.Current
         else -> MapPositionKind.LastKnown
     }

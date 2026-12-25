@@ -13,10 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.Clock
 import java.time.Duration
-import java.time.Instant
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DevicesViewModelTest {
@@ -36,25 +33,25 @@ class DevicesViewModelTest {
         }
 
     @Test
-    fun `online device becomes connection lost and can recover`() =
+    fun `online device becomes offline and can recover`() =
         runTest(mainDispatcherRule.dispatcher) {
             val repository = FakeRepository(Result.success(listOf(tracker("a"))))
             val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-                repository.result = Result.success(listOf(tracker("a", "CONNECTION_LOST")))
+                repository.result = Result.success(listOf(tracker("a", "OFFLINE")))
                 vm.pollNowForTest()
                 runCurrent()
                 val lost = vm.visibleDevices().single()
-                assertEquals(TrackerConnectionUiState.ConnectionLost, lost.connectionState)
-                assertEquals("Связь потеряна", lost.connectionLabel)
-                assertFalse(lost.isDetailsAvailable)
+                assertEquals(TrackerConnectionUiState.Offline, lost.connectionState)
+                assertEquals("Офлайн", lost.connectionLabel)
+                assertFalse(lost.isOnline)
                 assertEquals("80%", lost.batteryLabel)
                 repository.result = Result.success(listOf(tracker("a")))
                 vm.pollNowForTest()
                 runCurrent()
                 assertEquals(TrackerConnectionUiState.Online, vm.visibleDevices().single().connectionState)
-                assertTrue(vm.visibleDevices().single().isDetailsAvailable)
+                assertTrue(vm.visibleDevices().single().isOnline)
             } finally {
                 vm.onStop()
             }
@@ -109,7 +106,7 @@ class DevicesViewModelTest {
                 vm.refresh()
                 runCurrent()
                 assertEquals(listOf("a"), vm.visibleIds())
-                assertTrue(vm.visibleDevices().single().isDetailsAvailable)
+                assertTrue(vm.visibleDevices().single().isOnline)
                 assertFalse((vm.uiState.value as DevicesUiState.Content).isBackendAvailable)
             } finally {
                 vm.onStop()
@@ -212,50 +209,30 @@ class DevicesViewModelTest {
         }
 
     @Test
-    fun `thirty day cutoff applies on load polling and manual refresh`() =
+    fun `does not apply a second retention cutoff to server list results`() =
         runTest(mainDispatcherRule.dispatcher) {
-            val now = Instant.parse("2026-10-24T17:00:00Z")
-            val cutoff = now.minus(Duration.ofDays(30)).toEpochMilli()
+            val now = System.currentTimeMillis()
             val repository =
                 FakeRepository(
                     Result.success(
                         listOf(
-                            tracker("recent", "CONNECTION_LOST", cutoff + 1),
-                            tracker("boundary", "OFFLINE", cutoff),
-                            tracker("expired", "OFFLINE", cutoff - 1),
-                            tracker("expired-lost", "CONNECTION_LOST", cutoff - 1),
+                            tracker("older", "OFFLINE", now - Duration.ofDays(120).toMillis()),
                             tracker("unknown", "OFFLINE", null),
-                            tracker("online", "ONLINE", now.toEpochMilli()),
-                            tracker("twelve-days", "OFFLINE", now.minus(Duration.ofDays(12)).toEpochMilli()),
-                            tracker("expired-online", "ONLINE", cutoff - 1),
-                            tracker("unknown-online", "ONLINE", null),
-                            tracker("invalid", "ONLINE", 0),
-                            tracker("future", "ONLINE", now.toEpochMilli() + 1),
+                            tracker("online", "ONLINE", now),
+                            tracker("future", "ONLINE", now + 1),
                         ),
                     ),
                 )
-            val clock =
-                object : Clock() {
-                    var current = now
-
-                    override fun instant(): Instant = current
-
-                    override fun getZone() = ZoneOffset.UTC
-
-                    override fun withZone(zone: java.time.ZoneId): Clock = Clock.fixed(current, zone)
-                }
-            val vm = DevicesViewModel(repository, clock = clock)
+            val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-                assertEquals(listOf("future", "online", "boundary", "recent", "twelve-days"), vm.visibleIds())
-                clock.current = now.plusMillis(1)
+                assertEquals(4, vm.visibleIds().size)
                 vm.pollNowForTest()
                 runCurrent()
-                assertEquals(listOf("future", "online", "recent", "twelve-days"), vm.visibleIds())
-                clock.current = now.plusMillis(2)
+                assertEquals(4, vm.visibleIds().size)
                 vm.refresh()
                 runCurrent()
-                assertEquals(listOf("future", "online", "twelve-days"), vm.visibleIds())
+                assertEquals(4, vm.visibleIds().size)
                 repository.result = Result.success(emptyList())
                 vm.pollNowForTest()
                 runCurrent()
@@ -271,16 +248,16 @@ class DevicesViewModelTest {
             val now = System.currentTimeMillis()
             val trackers =
                 listOf(
-                    Tracker("offline-old", "Zulu", "IDLE", "OFFLINE", now, 80, lastLocationAt = 100),
-                    Tracker("online-z", "Zulu", "IDLE", "ONLINE", now, 80),
-                    Tracker("lost-new", "Alpha", "IDLE", "CONNECTION_LOST", now, 80, lastLocationAt = 200),
-                    Tracker("online-a", "alpha", "IDLE", "ONLINE", now, 80),
+                    Tracker("offline-old", "Zulu", false, now, 80, lastLocationAt = 100),
+                    Tracker("online-z", "Zulu", true, now, 80),
+                    Tracker("offline-new", "Alpha", false, now, 80, lastLocationAt = 200),
+                    Tracker("online-a", "alpha", true, now, 80),
                 )
             val repository = FakeRepository(Result.success(trackers))
             val vm = DevicesViewModel(repository)
             try {
                 runCurrent()
-                val expected = listOf("online-a", "online-z", "lost-new", "offline-old")
+                val expected = listOf("online-a", "online-z", "offline-new", "offline-old")
                 assertEquals(expected, vm.visibleIds())
 
                 repository.result = Result.success(trackers.reversed())
@@ -296,7 +273,7 @@ class DevicesViewModelTest {
         id: String,
         status: String = "ONLINE",
         lastSeenAt: Long? = System.currentTimeMillis(),
-    ) = Tracker(id, id, "IDLE", status, lastSeenAt, 80)
+    ) = Tracker(id, id, status == "ONLINE", lastSeenAt, 80)
 
     private fun DevicesViewModel.visibleIds() = visibleDevices().map { it.deviceId }
 
@@ -312,13 +289,6 @@ class DevicesViewModelTest {
         var result: Result<List<Tracker>>,
     ) : TrackerRepository {
         override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
-
-        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
-
-        override suspend fun sendTrackingMode(
-            deviceId: String,
-            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-        ): Result<Unit> = error("Unexpected command")
 
         var deferredResult: CompletableDeferred<Result<List<Tracker>>>? = null
         var healthResult: Result<Unit> = Result.success(Unit)
@@ -337,13 +307,6 @@ class DevicesViewModelTest {
         private val second: Result<List<Tracker>>,
     ) : TrackerRepository {
         override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
-
-        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
-
-        override suspend fun sendTrackingMode(
-            deviceId: String,
-            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-        ): Result<Unit> = error("Unexpected command")
 
         var calls = 0
 

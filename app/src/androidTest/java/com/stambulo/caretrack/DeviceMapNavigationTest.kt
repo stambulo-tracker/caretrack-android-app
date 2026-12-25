@@ -83,7 +83,7 @@ class DeviceMapNavigationTest {
 
     @Test fun disconnectedDeviceOpensMapDirectlyAndRecoversWithoutReopening() {
         val point = DeviceLocation(47.01, 28.86, 12f, System.currentTimeMillis())
-        val tracker = device().copy(connectionState = TrackerConnectionUiState.ConnectionLost, connectionLabel = "Связь потеряна")
+        val tracker = device().copy(connectionState = TrackerConnectionUiState.Offline, connectionLabel = "Офлайн")
         val state =
             mutableStateOf<DevicesUiState>(DevicesUiState.Content(listOf(device().copy(deviceId = "other", name = "Other"), tracker)))
         val location = mutableStateOf(DeviceLocationState("phone", point, false))
@@ -138,6 +138,5 @@ class DeviceMapNavigationTest {
             connectionLabel = "Онлайн",
             lastSeenLabel = "Только что",
             batteryLabel = "78%",
-            trackingModeLabel = "PRECISE",
         )
 }

@@ -28,14 +28,13 @@ class DeviceLocationTest {
         assertNull(point?.accuracy)
     }
 
-    @Test fun `freshness accounts for mode and does not imply live updates in idle`() {
+    @Test fun `freshness uses server online state and fixed threshold`() {
         val point = DeviceLocation(47.0, 28.0, null, 1_000)
         val now = 1_000L + 20 * 60_000
-        assertEquals(LocationFreshness.Fresh, locationFreshness(point, "COARSE", now))
-        assertEquals(LocationFreshness.Stale, locationFreshness(point, "MEDIUM", now))
-        assertEquals(LocationFreshness.Paused, locationFreshness(point, "IDLE", now))
-        assertEquals(LocationFreshness.Fresh, locationFreshness(point, "PRECISE", 61_000))
-        assertEquals(LocationFreshness.Stale, locationFreshness(point, "PRECISE", 61_001))
-        assertEquals(LocationFreshness.Future, locationFreshness(point.copy(timestamp = now + 61_000), "COARSE", now))
+        assertEquals(LocationFreshness.Fresh, locationFreshness(point, true, now))
+        assertEquals(LocationFreshness.Stale, locationFreshness(point, false, now))
+        assertEquals(LocationFreshness.Fresh, locationFreshness(point, true, 61_000))
+        assertEquals(LocationFreshness.Stale, locationFreshness(point, true, 26 * 60_000L + 1_000))
+        assertEquals(LocationFreshness.Future, locationFreshness(point.copy(timestamp = now + 61_000), true, now))
     }
 }

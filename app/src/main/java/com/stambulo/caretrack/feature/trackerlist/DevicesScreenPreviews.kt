@@ -15,17 +15,15 @@ private val previewDevices =
             connectionLabel = "Онлайн",
             lastSeenLabel = "Обновлено 2 мин. назад",
             batteryLabel = "78%",
-            trackingModeLabel = "PRECISE",
             illustration = DeviceIllustration.Lavender,
         ),
         TrackerListItemUiModel(
             deviceId = "pixel-8",
             name = "Pixel 8",
-            connectionState = TrackerConnectionUiState.ConnectionLost,
-            connectionLabel = "Связь потеряна",
+            connectionState = TrackerConnectionUiState.Offline,
+            connectionLabel = "Офлайн",
             lastSeenLabel = "Обновлено 8 мин. назад",
             batteryLabel = "62%",
-            trackingModeLabel = "COARSE",
             illustration = DeviceIllustration.Mint,
         ),
         TrackerListItemUiModel(
@@ -35,7 +33,6 @@ private val previewDevices =
             connectionLabel = "Офлайн",
             lastSeenLabel = "Был в сети 3 ч. назад",
             batteryLabel = "24%",
-            trackingModeLabel = "MEDIUM",
             illustration = DeviceIllustration.Peach,
         ),
     )

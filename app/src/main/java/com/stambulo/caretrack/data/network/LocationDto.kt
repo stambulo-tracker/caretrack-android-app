@@ -9,4 +9,10 @@ data class LocationDto(
     val longitude: Double? = null,
     val accuracy: Float? = null,
     val timestamp: Long? = null,
+    val id: String? = null,
+)
+
+data class LocationHistoryPageDto(
+    val locations: List<LocationDto>,
+    val nextCursor: String?,
 )

@@ -1,17 +1,12 @@
 package com.stambulo.caretrack.feature.trackerlist
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.stambulo.caretrack.BuildConfig
+import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
-import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -84,30 +78,68 @@ class DevicesViewModel(
     private val visibleDevices = linkedMapOf<String, TrackerListItemUiModel>()
     private var hasLoadedSession = false
     private var refreshJob: Job? = null
-    private val _modeCommands = MutableStateFlow<Map<String, ModeCommandState>>(emptyMap())
-    val modeCommands = _modeCommands.asStateFlow()
     private var observedDeviceId: String? = null
-    private var observationJob: Job? = null
     private var isForeground = true
     private val _locationState = MutableStateFlow(DeviceLocationState())
     val locationState = _locationState.asStateFlow()
     private var locationJob: Job? = null
+    private val _historyState = MutableStateFlow(DeviceHistoryState())
+    val historyState = _historyState.asStateFlow()
+
+    fun loadHistory(
+        deviceId: String,
+        loadMore: Boolean = false,
+    ) {
+        val current = _historyState.value
+        if (current.isLoading) return
+        if (loadMore && (current.deviceId != deviceId || current.nextCursor == null)) return
+        val cursor = if (loadMore && current.deviceId == deviceId) current.nextCursor else null
+        if (!loadMore || current.deviceId != deviceId) {
+            _historyState.value = DeviceHistoryState(deviceId = deviceId, isLoading = true)
+        } else {
+            _historyState.value = current.copy(isLoading = true, hasError = false)
+        }
+        viewModelScope.launch {
+            repository.getLocationHistory(deviceId, cursor).fold(
+                onSuccess = { page ->
+                    val previous =
+                        _historyState.value
+                            .takeIf { it.deviceId == deviceId }
+                            ?.locations
+                            .orEmpty()
+                    _historyState.value =
+                        DeviceHistoryState(
+                            deviceId = deviceId,
+                            locations =
+                                (previous + page.locations).distinctBy {
+                                    it.id ?: "${it.timestamp}:${it.latitude}:${it.longitude}"
+                                },
+                            nextCursor = page.nextCursor,
+                        )
+                },
+                onFailure = { _historyState.value = _historyState.value.copy(isLoading = false, hasError = true) },
+            )
+        }
+    }
+
+    fun renameTracker(
+        deviceId: String,
+        name: String,
+        onComplete: (Boolean) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = repository.renameTracker(deviceId, name.trim())
+            result.onSuccess { refresh() }
+            onComplete(result.isSuccess)
+        }
+    }
 
     fun observeDevice(deviceId: String?) {
         if (deviceId != _locationState.value.deviceId) _locationState.value = DeviceLocationState(deviceId = deviceId)
         observedDeviceId = deviceId
         locationJob?.cancel()
-        observationJob?.cancel()
-        observationJob = null
         if (deviceId == null || !isForeground) return
         startLocationPolling(deviceId)
-        observationJob =
-            viewModelScope.launch {
-                while (isActive) {
-                    repository.markObserved(deviceId)
-                    delay(OBSERVATION_INTERVAL_MS)
-                }
-            }
     }
 
     fun retryLocation() {
@@ -140,63 +172,6 @@ class DevicesViewModel(
             }
     }
 
-    @Suppress("TooGenericExceptionCaught")
-    fun changeTrackingMode(
-        deviceId: String,
-        mode: TrackingMode,
-    ) {
-        val device = _uiState.value.findDevice(deviceId)
-        if (!_uiState.value.isBackendAvailable || device?.isDetailsAvailable != true) return
-        if (device.trackingModeLabel == mode.name || _modeCommands.value[deviceId]?.isBusy == true) return
-        _modeCommands.value = _modeCommands.value + (
-            deviceId to ModeCommandState(mode, ModeCommandPhase.Sending, previousMode = device.trackingModeLabel)
-        )
-        viewModelScope.launch {
-            try {
-                val confirmed =
-                    withTimeoutOrNull(COMMAND_TIMEOUT_MS) {
-                        // Renew observation before enabling tracking to avoid Safety STOP using an old lease.
-                        repository
-                            .markObserved(deviceId)
-                            .onFailure { logModeRequestFailure("observed", it) }
-                            .getOrThrow()
-                        repository
-                            .sendTrackingMode(deviceId, mode)
-                            .onFailure { logModeRequestFailure("command/${mode.command}", it) }
-                            .getOrThrow()
-                        setModeCommand(deviceId, mode, ModeCommandPhase.Waiting)
-                        var matched = false
-                        while (!matched) {
-                            delay(COMMAND_POLL_MS)
-                            matched = repository.getTrackers().getOrNull()?.any {
-                                it.deviceId == deviceId && it.trackingMode == mode.name
-                            } == true
-                        }
-                        true
-                    } == true
-                if (confirmed) {
-                    performSync(isManualRefresh = false)
-                    setModeCommand(deviceId, mode, ModeCommandPhase.Confirmed)
-                } else {
-                    setModeCommand(deviceId, mode, ModeCommandPhase.TimedOut)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                setModeCommand(deviceId, mode, ModeCommandPhase.Failed)
-            }
-        }
-    }
-
-    private fun setModeCommand(
-        deviceId: String,
-        mode: TrackingMode,
-        phase: ModeCommandPhase,
-    ) {
-        val command = _modeCommands.value[deviceId] ?: ModeCommandState(mode, phase)
-        _modeCommands.value = _modeCommands.value + (deviceId to command.copy(phase = phase))
-    }
-
     init {
         onStart()
     }
@@ -211,8 +186,6 @@ class DevicesViewModel(
         isForeground = false
         locationJob?.cancel()
         locationJob = null
-        observationJob?.cancel()
-        observationJob = null
         stopPolling()
     }
 
@@ -259,13 +232,9 @@ class DevicesViewModel(
             repository.getTrackers().fold(
                 onSuccess = { trackers ->
                     if (generation != listGeneration) return@fold
-                    val cutoff = clock.instant().minus(DEVICE_RETENTION).toEpochMilli()
                     visibleDevices.clear()
                     trackers
-                        .filter { tracker ->
-                            // Server heartbeat time may be ahead of the Observer clock.
-                            tracker.lastSeenAt?.let { it > 0 && it >= cutoff } == true
-                        }.map(::toUiModel)
+                        .map(::toUiModel)
                         .sortedWith(trackerDisplayComparator)
                         .forEach { visibleDevices[it.deviceId] = it }
                     hasLoadedSession = true
@@ -327,13 +296,11 @@ class DevicesViewModel(
         TrackerListItemUiModel(
             deviceId = tracker.deviceId,
             name = tracker.name?.takeIf(String::isNotBlank) ?: tracker.deviceId,
-            connectionState = tracker.connectionStatus.toConnectionState(),
-            connectionLabel = tracker.connectionStatus.toConnectionLabel(),
+            connectionState = if (tracker.online) TrackerConnectionUiState.Online else TrackerConnectionUiState.Offline,
+            connectionLabel = if (tracker.online) "Онлайн" else "Офлайн",
             lastSeenLabel = tracker.lastSeenAt?.let(::formatLastSeen) ?: "Нет данных",
             batteryLabel = tracker.batteryLevel?.let { "$it%" } ?: "Нет данных",
-            trackingModeLabel = tracker.trackingMode?.takeIf(String::isNotBlank) ?: "Нет данных",
             illustration = tracker.deviceId.toIllustration(),
-            appVersion = tracker.appVersion?.takeIf(String::isNotBlank),
             lastLocationAt = tracker.lastLocationAt,
         )
 
@@ -350,67 +317,18 @@ class DevicesViewModel(
     }
 }
 
+data class DeviceHistoryState(
+    val deviceId: String? = null,
+    val locations: List<DeviceLocation> = emptyList(),
+    val nextCursor: String? = null,
+    val isLoading: Boolean = false,
+    val hasError: Boolean = false,
+)
+
 private val lastSeenFormatter = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("ru"))
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
-private val DEVICE_RETENTION = Duration.ofDays(30)
 private const val POLLING_INTERVAL_MS = 12_000L
-private const val COMMAND_POLL_MS = 3_000L
-private const val COMMAND_TIMEOUT_MS = 90_000L
-private const val OBSERVATION_INTERVAL_MS = 30_000L
-
-private fun String?.toConnectionState(): TrackerConnectionUiState =
-    when (this?.uppercase()) {
-        "ONLINE" -> TrackerConnectionUiState.Online
-        "OFFLINE" -> TrackerConnectionUiState.Offline
-        else -> TrackerConnectionUiState.ConnectionLost
-    }
-
-private fun String?.toConnectionLabel(): String =
-    when (this?.uppercase()) {
-        "ONLINE" -> "Онлайн"
-        "OFFLINE" -> "Офлайн"
-        "CONNECTION_LOST" -> "Связь потеряна"
-        else -> this?.takeIf(String::isNotBlank) ?: "Нет данных"
-    }
 
 private fun String.toIllustration(): DeviceIllustration =
     DeviceIllustration.entries[(hashCode() and Int.MAX_VALUE) % DeviceIllustration.entries.size]
-
-private suspend fun logModeRequestFailure(
-    stage: String,
-    error: Throwable,
-) {
-    if (BuildConfig.DEBUG) {
-        val response = (error as? ResponseException)?.response
-        val status = response?.status?.value
-        val detail = status?.let { "HTTP $it" } ?: error.javaClass.simpleName
-        val reason =
-            if (status == 500) {
-                try {
-                    val body = response.bodyAsText()
-                    MODE_SERVER_ERROR
-                        .findAll(body)
-                        .map { it.value }
-                        .distinct()
-                        .joinToString()
-                        .ifEmpty { "unclassified server error" }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    "response body unavailable"
-                }
-            } else {
-                null
-            }
-        Log.w("CareTrackMode", "POST $stage failed ($detail) ${reason.orEmpty()}")
-    }
-}
-
-private val MODE_SERVER_ERROR =
-    Regex(
-        "duplicate key|violates foreign key|violates not-null|permission denied|does not exist|out of range|" +
-            "PSQLException|ExposedSQLException|SQLTransientConnectionException|IllegalStateException|" +
-            """(?:column|relation|function|operator|type) [a-zA-Z0-9_."() ,=<>]+ does not exist""",
-        RegexOption.IGNORE_CASE,
-    )

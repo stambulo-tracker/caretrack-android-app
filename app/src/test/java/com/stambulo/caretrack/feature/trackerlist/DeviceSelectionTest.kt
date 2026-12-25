@@ -44,6 +44,5 @@ class DeviceSelectionTest {
         connectionLabel = "Онлайн",
         lastSeenLabel = "Нет данных",
         batteryLabel = battery,
-        trackingModeLabel = "PRECISE",
     )
 }

@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun DeviceLocationCard(
     state: DeviceLocationState,
-    mode: String,
+    online: Boolean,
     onRetry: () -> Unit,
     onOpenMap: (() -> Unit)? = null,
     isLastKnown: Boolean = false,
@@ -55,7 +55,7 @@ internal fun DeviceLocationCard(
                         )
                     }
                 } else {
-                    LocationFreshnessStatus(point, mode, state.evaluatedAtMillis)
+                    LocationFreshnessStatus(point, online, state.evaluatedAtMillis)
                 }
             } else if (!state.isLoading && !state.hasError) {
                 Text(stringResource(R.string.location_empty), style = CareTrackTokens.typography.body)
@@ -101,25 +101,24 @@ private fun LocationCoordinates(point: DeviceLocation) {
 @Composable
 private fun LocationFreshnessStatus(
     point: DeviceLocation,
-    mode: String,
+    online: Boolean,
     nowMillis: Long,
 ) {
-    val freshness = locationFreshness(point, mode, nowMillis)
+    val freshness = locationFreshness(point, online, nowMillis)
     val (label, tone) =
         when (freshness) {
             LocationFreshness.Fresh -> R.string.location_fresh to CareTrackStatusTone.Positive
             LocationFreshness.Stale -> R.string.location_stale to CareTrackStatusTone.Warning
-            LocationFreshness.Paused -> R.string.location_paused to CareTrackStatusTone.Neutral
             LocationFreshness.Future -> R.string.location_future to CareTrackStatusTone.Warning
         }
     CareTrackStatusIndicator(stringResource(label), tone)
     val explanation =
         when (freshness) {
-            LocationFreshness.Paused -> stringResource(R.string.location_idle_note)
             LocationFreshness.Future -> stringResource(R.string.location_clock_note)
-            else -> stringResource(R.string.location_freshness_note, locationFreshnessWindow(mode) / MINUTE_MS)
+            LocationFreshness.Stale -> stringResource(R.string.location_freshness_note, FRESHNESS_WINDOW_MINUTES)
+            LocationFreshness.Fresh -> stringResource(R.string.location_freshness_note, FRESHNESS_WINDOW_MINUTES)
         }
     Text(explanation, style = CareTrackTokens.typography.caption, color = CareTrackTokens.colors.textMuted)
 }
 
-private const val MINUTE_MS = 60_000L
+private const val FRESHNESS_WINDOW_MINUTES = 25

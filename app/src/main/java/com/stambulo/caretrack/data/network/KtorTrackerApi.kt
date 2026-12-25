@@ -1,81 +1,54 @@
 package com.stambulo.caretrack.data.network
 
-import com.stambulo.caretrack.data.repository.TrackingMode
+import com.stambulo.caretrack.data.network.v2.KtorTrackerApiV2
+import com.stambulo.caretrack.data.network.v2.TrackerApiV2Adapter
+import com.stambulo.caretrack.data.network.v2.createTrackerApiV2HttpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.client.request.delete
-import io.ktor.client.request.get
-import io.ktor.client.request.post
-import io.ktor.client.request.url
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.appendPathSegments
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
 
 interface TrackerApi {
-    suspend fun deleteTracker(deviceId: String): Unit = throw UnsupportedOperationException()
+    suspend fun deleteTracker(deviceId: String): Unit = error("Delete is not implemented")
+
+    suspend fun renameTracker(
+        deviceId: String,
+        name: String,
+    ): Unit = error("Rename is not implemented")
 
     suspend fun getTrackers(): List<TrackerDto>
 
     suspend fun getLocations(deviceId: String): List<LocationDto>
 
-    suspend fun checkHealth()
-
-    suspend fun markObserved(deviceId: String)
-
-    suspend fun sendTrackingMode(
+    suspend fun getLocationHistory(
         deviceId: String,
-        mode: TrackingMode,
-    )
+        cursor: String?,
+        limit: Int,
+    ): LocationHistoryPageDto = LocationHistoryPageDto(getLocations(deviceId), null)
+
+    suspend fun checkHealth()
 }
 
 class KtorTrackerApi(
     private val client: HttpClient,
 ) : TrackerApi {
-    override suspend fun deleteTracker(deviceId: String) {
-        val response = client.delete { url { appendPathSegments("trackers", deviceId, encodeSlash = true) } }
-        check(response.status == HttpStatusCode.NoContent) { "Unexpected HTTP status: ${response.status}" }
-    }
+    private val delegate = TrackerApiV2Adapter(KtorTrackerApiV2(client))
 
-    override suspend fun getLocations(deviceId: String): List<LocationDto> =
-        client.get { url { appendPathSegments("locations", deviceId) } }.body()
+    override suspend fun deleteTracker(deviceId: String) = delegate.deleteTracker(deviceId)
 
-    override suspend fun markObserved(deviceId: String) {
-        client.post { url { appendPathSegments("trackers", deviceId, "observed") } }
-    }
-
-    override suspend fun sendTrackingMode(
+    override suspend fun renameTracker(
         deviceId: String,
-        mode: TrackingMode,
-    ) {
-        client.post {
-            url { appendPathSegments("trackers", deviceId, "command", mode.command) }
-        }
-    }
+        name: String,
+    ) = delegate.renameTracker(deviceId, name)
 
-    override suspend fun getTrackers(): List<TrackerDto> = client.get("trackers").body()
+    override suspend fun getTrackers(): List<TrackerDto> = delegate.getTrackers()
 
-    override suspend fun checkHealth() {
-        client.get("health")
-    }
+    override suspend fun getLocations(deviceId: String): List<LocationDto> = delegate.getLocations(deviceId)
+
+    override suspend fun getLocationHistory(
+        deviceId: String,
+        cursor: String?,
+        limit: Int,
+    ): LocationHistoryPageDto = delegate.getLocationHistory(deviceId, cursor, limit)
+
+    override suspend fun checkHealth() = delegate.checkHealth()
 }
 
-fun createCareTrackHttpClient(): HttpClient =
-    HttpClient(OkHttp) {
-        expectSuccess = true
-
-        defaultRequest {
-            url("https://api.stambulo.com/")
-        }
-
-        install(ContentNegotiation) {
-            json(
-                Json {
-                    ignoreUnknownKeys = true
-                },
-            )
-        }
-    }
+fun createCareTrackHttpClient(): HttpClient = createTrackerApiV2HttpClient()

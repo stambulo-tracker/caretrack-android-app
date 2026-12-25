@@ -24,12 +24,12 @@ class DeviceLocationCardTest {
     @Test fun showsCoordinatesAccuracyAndRetainsPointOnRefreshFailure() {
         val point = DeviceLocation(47.01, 28.86, 12f, 1_000)
         val state = mutableStateOf(DeviceLocationState("phone", point, false, evaluatedAtMillis = 2_000))
-        compose.setContent { CareTrackTheme { DeviceLocationCard(state.value, "PRECISE", {}) } }
+        compose.setContent { CareTrackTheme { DeviceLocationCard(state.value, true, {}) } }
         compose.onNodeWithText("Координаты: 47.010000, 28.860000").assertIsDisplayed()
         compose.onNodeWithText("Точность: ± 12 м").assertIsDisplayed()
         compose.onNodeWithText("Свежая позиция").assertIsDisplayed()
         saveScreenshot("latest-location.png")
-        compose.runOnIdle { state.value = state.value.copy(hasError = true, evaluatedAtMillis = 100_000) }
+        compose.runOnIdle { state.value = state.value.copy(hasError = true, evaluatedAtMillis = 1_600_001) }
         compose.onNodeWithText("Координаты: 47.010000, 28.860000").assertIsDisplayed()
         compose.onNodeWithText("Устаревшая позиция").assertIsDisplayed()
         compose.onNodeWithText("Не удалось обновить. Показана ранее полученная позиция.").assertIsDisplayed()
@@ -38,7 +38,7 @@ class DeviceLocationCardTest {
 
     @Test fun emptyAndErrorAreDifferentStates() {
         val state = mutableStateOf(DeviceLocationState("phone", isLoading = false))
-        compose.setContent { CareTrackTheme { DeviceLocationCard(state.value, "IDLE", {}) } }
+        compose.setContent { CareTrackTheme { DeviceLocationCard(state.value, false, {}) } }
         compose.onNodeWithText("Tracker ещё не передал координаты").assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(hasError = true) }
         compose.onNodeWithText("Tracker ещё не передал координаты").assertDoesNotExist()

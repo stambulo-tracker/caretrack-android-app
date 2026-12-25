@@ -33,7 +33,6 @@ class NativeDeviceMapTest {
                 "Онлайн",
                 "Только что",
                 "78%",
-                "PRECISE",
             )
         compose.setContent {
             CareTrackTheme {

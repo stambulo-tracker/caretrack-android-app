@@ -5,12 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,12 +24,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
-import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 import com.stambulo.caretrack.feature.trackerlist.DevicesRoute
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
-import com.stambulo.caretrack.feature.trackerlist.ModeCommandPhase
-import com.stambulo.caretrack.feature.trackerlist.ModeCommandState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
 import com.stambulo.caretrack.uilib.theme.CareTrackTheme
@@ -122,7 +117,7 @@ class DevicesNavigationTest {
     }
 
     @Test
-    fun offlineDeviceIsClickableAndHidesBatteryAndTrackingMode() {
+    fun offlineDeviceIsClickableAndHidesBattery() {
         val offlineDevice =
             device(
                 id = "offline-id",
@@ -182,47 +177,6 @@ class DevicesNavigationTest {
         compose.onNodeWithText("OPPO").assertIsDisplayed()
     }
 
-    @Test
-    fun trackingModesSendSelectedDeviceAndWaitForConfirmation() {
-        var sent: Pair<String, TrackingMode>? = null
-        var observedDevice: String? = null
-        val commands = mutableStateOf<Map<String, ModeCommandState>>(emptyMap())
-        compose.setContent {
-            CareTrackTheme {
-                DevicesRoute(
-                    state = state.value,
-                    onRetry = {},
-                    modeCommands = commands.value,
-                    onObservedDeviceChange = { observedDevice = it },
-                    onTrackingModeChange = { id, mode ->
-                        sent = id to mode
-                        commands.value = mapOf(id to ModeCommandState(mode, ModeCommandPhase.Waiting))
-                    },
-                )
-            }
-        }
-        compose.onNodeWithText("Google").performClick()
-        compose.runOnIdle { assertEquals("google-id", observedDevice) }
-        compose.onNodeWithContentDescription("COARSE").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals("google-id" to TrackingMode.MEDIUM, sent) }
-        compose.onNodeWithContentDescription("PRECISE").assertIsSelected()
-        compose.onNodeWithTag("device-confirmed-mode").assertContentDescriptionEquals("Подтверждённый режим: PRECISE")
-        compose.onNodeWithText("PRECISE → COARSE").assertIsDisplayed()
-        compose.onNodeWithTag("mode-command-elapsed").assertIsDisplayed()
-        compose.onNodeWithContentDescription("COARSE").assertIsNotEnabled()
-        compose.runOnIdle {
-            state.value = DevicesUiState.Content(listOf(google.copy(trackingModeLabel = "MEDIUM"), oppo))
-            commands.value = mapOf("google-id" to ModeCommandState(TrackingMode.MEDIUM, ModeCommandPhase.Confirmed))
-        }
-        compose.onNodeWithContentDescription("COARSE").assertIsSelected()
-        compose.onNodeWithTag("device-confirmed-mode").assertContentDescriptionEquals("Подтверждённый режим: COARSE")
-        compose.onNodeWithText("COARSE ✓").assertIsDisplayed()
-        compose.onNodeWithTag("mode-command-elapsed").assertDoesNotExist()
-        compose.onNodeWithContentDescription("STOP").assertHasClickAction()
-        compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(null, observedDevice) }
-    }
-
     private fun showRoute() {
         compose.setContent {
             CareTrackTheme { DevicesRoute(state = state.value, onRetry = {}) }
@@ -238,7 +192,7 @@ class DevicesNavigationTest {
                     deviceId = google.deviceId,
                     state =
                         DevicesUiState.Content(
-                            listOf(google.copy(name = longName, appVersion = null, batteryLabel = "Нет данных")),
+                            listOf(google.copy(name = longName, batteryLabel = "Нет данных")),
                             isBackendAvailable = false,
                         ),
                     onBack = {},
@@ -253,10 +207,8 @@ class DevicesNavigationTest {
         org.junit.Assert.assertTrue(layouts.single().isLineEllipsized(0))
         compose.onNodeWithTag("device-details-battery").assertIsDisplayed()
         compose.onNodeWithText("78%").assertDoesNotExist()
-        compose.onNodeWithText("Версия: нет данных").assertIsDisplayed()
         compose.onNodeWithText("Сервер недоступен").assertIsDisplayed()
         compose.onNodeWithText("Онлайн").assertIsDisplayed()
-        compose.onNodeWithContentDescription("COARSE").assertIsNotEnabled()
     }
 
     @Test
@@ -284,12 +236,9 @@ class DevicesNavigationTest {
         connectionLabel =
             when (connectionState) {
                 TrackerConnectionUiState.Online -> "Онлайн"
-                TrackerConnectionUiState.ConnectionLost -> "Связь потеряна"
                 TrackerConnectionUiState.Offline -> "Офлайн"
             },
         lastSeenLabel = "Нет данных",
         batteryLabel = battery,
-        trackingModeLabel = "PRECISE",
-        appVersion = "2.3.4",
     )
 }

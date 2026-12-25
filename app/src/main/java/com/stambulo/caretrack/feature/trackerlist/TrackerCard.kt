@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.designtokens.CareTrackTokens
@@ -54,7 +53,7 @@ fun TrackerCard(
         Column(modifier = Modifier.padding(CareTrackTokens.spacing.large)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(62.dp).heightIn(min = 90.dp), contentAlignment = Alignment.Center) {
-                    TrackingModeIcon(tracker.trackingModeLabel.takeIf { tracker.isDetailsAvailable })
+                    Text("⌖", style = CareTrackTokens.typography.screenTitle, color = CareTrackTokens.colors.positive)
                 }
                 Spacer(Modifier.width(CareTrackTokens.spacing.large))
                 Column(
@@ -76,7 +75,7 @@ fun TrackerCard(
                     )
                 }
             }
-            if (tracker.isDetailsAvailable) TrackingCardFooter(tracker)
+            TrackingCardFooter(tracker)
         }
     }
 }
@@ -89,18 +88,16 @@ private fun TrackingCardFooter(tracker: TrackerListItemUiModel) {
         horizontalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.medium),
     ) {
         Text(
-            text = trackingFrequencyLabel(tracker.trackingModeLabel),
+            text = if (tracker.isOnline) "На связи" else "Последняя точка",
             modifier = Modifier.weight(1f),
             style = CareTrackTokens.typography.chip,
             color = CareTrackTokens.colors.positive,
-            textAlign = TextAlign.Center,
         )
         Text(
             text = tracker.batteryLabel,
             modifier = Modifier.widthIn(min = 50.dp),
             style = CareTrackTokens.typography.chip,
             color = CareTrackTokens.colors.textSecondary,
-            textAlign = TextAlign.End,
         )
     }
 }
@@ -108,6 +105,5 @@ private fun TrackingCardFooter(tracker: TrackerListItemUiModel) {
 private fun TrackerConnectionUiState.statusTone(): CareTrackStatusTone =
     when (this) {
         TrackerConnectionUiState.Online -> CareTrackStatusTone.Positive
-        TrackerConnectionUiState.ConnectionLost -> CareTrackStatusTone.Warning
         TrackerConnectionUiState.Offline -> CareTrackStatusTone.Negative
     }

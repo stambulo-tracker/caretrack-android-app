@@ -84,7 +84,7 @@ internal fun DeviceMapScreen(
                 Box(Modifier.heightIn(max = panelHeight).verticalScroll(rememberScrollState())) {
                     DeviceLocationCard(
                         locationState.copy(evaluatedAtMillis = nowMillis),
-                        device.trackingModeLabel,
+                        device.isOnline,
                         onRetry,
                         isLastKnown = positionKind == MapPositionKind.LastKnown,
                         isDisconnected = device.connectionState != TrackerConnectionUiState.Online,

@@ -9,8 +9,8 @@ class DevicesSummaryTest {
         val devices =
             listOf(
                 device("1", TrackerConnectionUiState.Online),
-                device("2", TrackerConnectionUiState.ConnectionLost),
                 device("3", TrackerConnectionUiState.Offline),
+                device("4", TrackerConnectionUiState.Offline),
             )
 
         assertEquals(DevicesSummary(total = 3, online = 1, notOnline = 2), DevicesSummary.from(devices))
@@ -31,6 +31,5 @@ class DevicesSummaryTest {
         connectionLabel = state.name,
         lastSeenLabel = "now",
         batteryLabel = "50%",
-        trackingModeLabel = "IDLE",
     )
 }
