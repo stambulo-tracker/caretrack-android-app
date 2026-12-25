@@ -29,7 +29,6 @@ internal fun DeviceLocationCard(
     state: DeviceLocationState,
     online: Boolean,
     onRetry: () -> Unit,
-    onOpenMap: (() -> Unit)? = null,
     isLastKnown: Boolean = false,
     isDisconnected: Boolean = false,
 ) {
@@ -61,9 +60,6 @@ internal fun DeviceLocationCard(
                 Text(stringResource(R.string.location_empty), style = CareTrackTokens.typography.body)
             } else if (state.isLoading) {
                 Text(stringResource(R.string.location_loading), style = CareTrackTokens.typography.caption)
-            }
-            if (point != null && onOpenMap != null) {
-                TextButton(onClick = onOpenMap) { Text(stringResource(R.string.device_open_map)) }
             }
             if (state.hasError) {
                 Text(

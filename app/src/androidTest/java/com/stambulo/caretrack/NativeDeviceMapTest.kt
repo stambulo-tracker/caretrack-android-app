@@ -9,9 +9,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.stambulo.caretrack.data.repository.DeviceLocation
-import com.stambulo.caretrack.feature.devicemap.DeviceMapScreen
 import com.stambulo.caretrack.feature.devicemap.DevicePositionMap
+import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
+import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
 import com.stambulo.caretrack.uilib.theme.CareTrackTheme
@@ -36,12 +37,12 @@ class NativeDeviceMapTest {
             )
         compose.setContent {
             CareTrackTheme {
-                DeviceMapScreen(
-                    device,
-                    DeviceLocationState("test", point, false, evaluatedAtMillis = point.timestamp),
-                    {},
-                    {},
-                    onHistory = {},
+                DeviceDetailsScreen(
+                    deviceId = "test",
+                    state = DevicesUiState.Content(listOf(device)),
+                    onBack = {},
+                    onRetry = {},
+                    locationState = DeviceLocationState("test", point, false, evaluatedAtMillis = point.timestamp),
                     mapContent = { value, kind, modifier -> DevicePositionMap(value, modifier, style, kind) },
                 )
             }

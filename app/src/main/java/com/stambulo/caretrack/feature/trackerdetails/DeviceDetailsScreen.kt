@@ -6,14 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +37,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stambulo.caretrack.R
+import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.designtokens.CareTrackTokens
+import com.stambulo.caretrack.feature.devicemap.DevicePositionMap
+import com.stambulo.caretrack.feature.devicemap.EmbeddedDeviceMap
+import com.stambulo.caretrack.feature.devicemap.MapPositionKind
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerListItemUiModel
@@ -57,40 +61,40 @@ fun DeviceDetailsScreen(
     onRetry: () -> Unit,
     locationState: DeviceLocationState = DeviceLocationState(deviceId),
     onLocationRetry: () -> Unit = {},
-    onOpenMap: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onRename: (String, (Boolean) -> Unit) -> Unit = { _, done -> done(false) },
+    mapContent: @Composable (DeviceLocation, MapPositionKind, Modifier) -> Unit = { point, kind, modifier ->
+        DevicePositionMap(point, modifier, positionKind = kind)
+    },
 ) {
     val device = state.findDevice(deviceId)
     var renameOpen by remember(deviceId) { mutableStateOf(false) }
     var renameError by remember(deviceId) { mutableStateOf(false) }
     CareTrackScreen {
-        LazyColumn(
-            contentPadding =
-                PaddingValues(
-                    start = CareTrackTokens.spacing.extraLarge,
-                    top = CareTrackTokens.spacing.extraLarge,
-                    end = CareTrackTokens.spacing.extraLarge,
-                    bottom = 100.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item {
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(CareTrackTokens.spacing.extraLarge)
+                        .testTag("device-details-scroll"),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
                 DeviceHeader(device, onBack) { renameOpen = true }
-            }
-            if (!state.isBackendAvailable) {
-                item {
+                if (!state.isBackendAvailable) {
                     CareTrackStatusIndicator(stringResource(R.string.backend_unavailable), CareTrackStatusTone.Negative)
                 }
+                if (device == null) {
+                    UnavailableDevice(state, onRetry)
+                } else {
+                    DeviceOverview(device, locationState, mapContent)
+                    DeviceLocationCard(locationState, device.isOnline, onLocationRetry)
+                }
             }
-            if (device == null) {
-                item { UnavailableDevice(state, onRetry) }
-            } else {
-                item { DeviceOverview(device, onOpenMap) }
-                item { DeviceLocationCard(locationState, device.isOnline, onLocationRetry) }
-            }
+            DetailsBottomNavigation(onBack, onOpenHistory)
         }
-        DetailsBottomNavigation(onBack, onOpenMap, onOpenHistory, Modifier.align(Alignment.BottomCenter))
         if (renameOpen && device != null) {
             RenameDeviceDialog(
                 initialName = device.name,
@@ -167,14 +171,12 @@ private fun DeviceHeader(
 @Composable
 private fun DetailsBottomNavigation(
     onBack: () -> Unit,
-    onOpenMap: () -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tabs =
         listOf(
             "▣" to R.string.device_tab_devices,
-            "◇" to R.string.device_tab_map,
             "◷" to R.string.device_history,
             "⚙" to R.string.device_tab_settings,
         )
@@ -196,13 +198,12 @@ private fun DetailsBottomNavigation(
                             if (active) CareTrackTokens.colors.positiveContainer else CareTrackTokens.colors.surface,
                             RoundedCornerShape(18.dp),
                         ).then(
-                            if (index <= 2) {
+                            if (index <= 1) {
                                 Modifier.clickable(
                                     role = Role.Button,
                                     onClick =
                                         when (index) {
                                             0 -> onBack
-                                            1 -> onOpenMap
                                             else -> onOpenHistory
                                         },
                                 )
@@ -284,7 +285,8 @@ private fun UnavailableDevice(
 @Composable
 private fun DeviceOverview(
     device: TrackerListItemUiModel,
-    onOpenMap: () -> Unit,
+    locationState: DeviceLocationState,
+    mapContent: @Composable (DeviceLocation, MapPositionKind, Modifier) -> Unit,
 ) {
     CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth().testTag("device-overview")) {
         Column {
@@ -311,25 +313,7 @@ private fun DeviceOverview(
                     )
                 }
             }
-            TextButton(onClick = onOpenMap, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.device_open_map))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailsSection(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    CareTrackSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(CareTrackTokens.spacing.large),
-            verticalArrangement = Arrangement.spacedBy(CareTrackTokens.spacing.large),
-        ) {
-            Text(title, style = CareTrackTokens.typography.sectionTitle, color = CareTrackTokens.colors.textPrimary)
-            content()
+            EmbeddedDeviceMap(device, locationState, mapContent)
         }
     }
 }

@@ -88,18 +88,15 @@ class DevicesNavigationTest {
         compose.onNodeWithText("OPPO").assertDoesNotExist()
         compose.onNodeWithText("Быстрые действия").assertDoesNotExist()
         compose.onNodeWithText("Диагностика и статус").assertDoesNotExist()
-        compose.onNodeWithText("Версия 2.3.4").assertIsDisplayed()
+        compose.onNodeWithText("Открыть на карте").assertDoesNotExist()
         compose.onAllNodesWithText("Google").assertCountEquals(1)
-        val overview = compose.onNodeWithTag("device-overview").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(overview.height <= 190 * compose.activity.resources.displayMetrics.density)
+        val square = compose.onNodeWithTag("device-map-square").fetchSemanticsNode().size
+        assertEquals(square.width, square.height)
         val header = compose.onNodeWithTag("device-details-header").fetchSemanticsNode().boundsInRoot
         val battery = compose.onNodeWithText("78%").fetchSemanticsNode().boundsInRoot
-        val name = compose.onNodeWithText("Google").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(battery.left > name.right)
         org.junit.Assert.assertTrue(battery.top >= header.top && battery.bottom <= header.bottom)
-        val frequency = compose.onNodeWithText("Частота обновлений").fetchSemanticsNode().boundsInRoot
-        val location = compose.onNodeWithText("Последняя геопозиция").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(frequency.bottom < location.top)
+        compose.onNodeWithText("Частота обновлений").assertDoesNotExist()
+        compose.onNodeWithText("Последняя геопозиция").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
         compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
         compose.onNodeWithText("OPPO").performScrollTo().performClick()
@@ -141,7 +138,7 @@ class DevicesNavigationTest {
         showRoute()
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("78%").assertIsDisplayed()
-        compose.onNodeWithText("PRECISE · 10 сек").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 10 сек").assertDoesNotExist()
 
         compose.runOnIdle {
             state.value =
@@ -163,7 +160,7 @@ class DevicesNavigationTest {
         }
         compose.onNodeWithTag("tracker-card-google-id").assertHasClickAction()
         compose.onNodeWithText("78%").assertIsDisplayed()
-        compose.onNodeWithText("PRECISE · 10 сек").assertIsDisplayed()
+        compose.onNodeWithText("PRECISE · 10 сек").assertDoesNotExist()
     }
 
     @Test
