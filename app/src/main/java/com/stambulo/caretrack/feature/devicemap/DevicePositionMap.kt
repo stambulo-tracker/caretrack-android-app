@@ -2,8 +2,11 @@
 
 package com.stambulo.caretrack.feature.devicemap
 
+import android.annotation.SuppressLint
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
+import android.view.MotionEvent
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,7 +84,7 @@ internal fun DevicePositionMap(
         }
         Box(modifier = modifier) {
             AndroidView(
-                factory = { controller.view },
+                factory = { controller.view.apply { keepMapGesturesInsideView() } },
                 modifier = Modifier.fillMaxSize().testTag("device-map-native"),
                 update = {
                     controller.updatePoint(point)
@@ -103,6 +106,18 @@ internal fun DevicePositionMap(
                 }
             }
         }
+    }
+}
+
+// The MapView handles clicks and gestures itself; the listener only coordinates parent interception.
+@SuppressLint("ClickableViewAccessibility")
+private fun View.keepMapGesturesInsideView() {
+    setOnTouchListener { view, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> view.parent?.requestDisallowInterceptTouchEvent(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        false
     }
 }
 

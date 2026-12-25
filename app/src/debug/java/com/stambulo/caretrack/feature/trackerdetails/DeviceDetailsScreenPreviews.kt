@@ -2,9 +2,14 @@
 
 package com.stambulo.caretrack.feature.trackerdetails
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import com.stambulo.caretrack.data.repository.DeviceLocation
+import com.stambulo.caretrack.designtokens.CareTrackTokens
 import com.stambulo.caretrack.feature.trackerlist.DeviceIllustration
 import com.stambulo.caretrack.feature.trackerlist.DevicesUiState
 import com.stambulo.caretrack.feature.trackerlist.TrackerConnectionUiState
@@ -63,6 +68,11 @@ private fun DeviceDetailsPreview(darkTheme: Boolean) {
                     isLoading = false,
                     evaluatedAtMillis = previewLocation.timestamp + PREVIEW_AGE_MILLIS,
                 ),
+            mapContent = { _, _, modifier ->
+                Box(modifier.background(CareTrackTokens.colors.background), contentAlignment = Alignment.Center) {
+                    Text("Карта — preview", color = CareTrackTokens.colors.textMuted)
+                }
+            },
         )
     }
 }

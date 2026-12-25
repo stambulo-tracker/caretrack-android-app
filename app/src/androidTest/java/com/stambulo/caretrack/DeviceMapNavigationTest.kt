@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,10 +25,11 @@ import org.junit.Test
 class DeviceMapNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun mapUsesSelectedDeviceUpdatesPointAndReturnsToDetails() {
+    @Test fun embeddedMapUsesSelectedDeviceUpdatesPointAndReturnsFromHistory() {
         val point = DeviceLocation(47.01, 28.86, 12f, 1_000)
         val location = mutableStateOf(DeviceLocationState("phone", point, false, evaluatedAtMillis = 2_000))
         val observed = mutableListOf<String?>()
+        val historyRequests = mutableListOf<String>()
         compose.setContent {
             CareTrackTheme {
                 DevicesRoute(
@@ -35,17 +37,23 @@ class DeviceMapNavigationTest {
                     onRetry = {},
                     locationState = location.value,
                     onObservedDeviceChange = { observed += it },
+                    onLoadHistory = { id, _ -> historyRequests += id },
                     mapContent = { value, _, modifier -> Text("marker:${value.latitude},${value.longitude}", modifier) },
                 )
             }
         }
         compose.onNodeWithText("Phone").performClick()
-        compose.onNodeWithText("Карта", useUnmergedTree = true).performClick()
         compose.onNodeWithText("marker:47.01,28.86").assertIsDisplayed()
-        repeat(2) {
-            compose.onNodeWithText("История").performClick()
-            compose.onNodeWithText("marker:47.01,28.86").assertIsDisplayed()
-        }
+        compose.onNodeWithText("Открыть на карте").assertDoesNotExist()
+        compose.onNodeWithText("Карта", useUnmergedTree = true).assertDoesNotExist()
+        val mapSize = compose.onNodeWithTag("device-map-square").fetchSemanticsNode().size
+        assertEquals(mapSize.width, mapSize.height)
+        compose.onNodeWithText("Последняя геопозиция").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("История").performClick()
+        compose.onNodeWithText("История координат").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf("phone"), historyRequests) }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("marker:47.01,28.86").assertIsDisplayed()
         compose.runOnIdle {
             assertEquals("phone", observed.last())
             location.value = location.value.copy(point = point.copy(latitude = 47.02))
@@ -53,7 +61,6 @@ class DeviceMapNavigationTest {
         compose.onNodeWithText("marker:47.02,28.86").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("marker:47.02,28.86").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Назад").performScrollTo().performClick()
         compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
     }
 
@@ -72,7 +79,6 @@ class DeviceMapNavigationTest {
             }
         }
         compose.onNodeWithText("Phone").performClick()
-        compose.onNodeWithText("Карта", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Нет данных о местоположении").assertIsDisplayed()
         compose.onNodeWithText("Повторить").performScrollTo().performClick()
         compose.runOnIdle {
@@ -81,7 +87,7 @@ class DeviceMapNavigationTest {
         }
     }
 
-    @Test fun disconnectedDeviceOpensMapDirectlyAndRecoversWithoutReopening() {
+    @Test fun disconnectedDeviceOpensDetailsWithMapAndRecoversWithoutReopening() {
         val point = DeviceLocation(47.01, 28.86, 12f, System.currentTimeMillis())
         val tracker = device().copy(connectionState = TrackerConnectionUiState.Offline, connectionLabel = "Офлайн")
         val state =
@@ -107,7 +113,9 @@ class DeviceMapNavigationTest {
             state.value = DevicesUiState.Content(listOf(tracker.copy(connectionState = TrackerConnectionUiState.Online)))
         }
         compose.onNodeWithText("${MapPositionKind.Current}:47.01").assertIsDisplayed()
-        compose.runOnIdle { location.value = location.value.copy(point = point.copy(timestamp = point.timestamp - 120_000)) }
+        compose.runOnIdle {
+            location.value = location.value.copy(point = point.copy(timestamp = point.timestamp - 26 * 60_000L))
+        }
         compose.onNodeWithText("${MapPositionKind.LastKnown}:47.01").assertIsDisplayed()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Ваши устройства").assertIsDisplayed()
