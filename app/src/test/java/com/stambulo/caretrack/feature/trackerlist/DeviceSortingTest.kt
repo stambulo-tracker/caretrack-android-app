@@ -8,10 +8,10 @@ class DeviceSortingTest {
     fun `online devices lead by name and inactive devices use latest GPS timestamp`() {
         val devices =
             listOf(
-                device("null-z", "Zulu", TrackerConnectionUiState.ConnectionLost, null),
+                device("null-z", "Zulu", TrackerConnectionUiState.Offline, null),
                 device("tie-beta", "Beta", TrackerConnectionUiState.Offline, 200),
                 device("online-z", "Zulu", TrackerConnectionUiState.Online, null),
-                device("tie-alpha-z", "alpha", TrackerConnectionUiState.ConnectionLost, 200),
+                device("tie-alpha-z", "alpha", TrackerConnectionUiState.Offline, 200),
                 device("inactive-new", "Newest", TrackerConnectionUiState.Offline, 300),
                 device("online-b", "Alpha", TrackerConnectionUiState.Online, 1),
                 device("null-a", "Alpha", TrackerConnectionUiState.Offline, null),
@@ -47,7 +47,6 @@ class DeviceSortingTest {
         connectionLabel = state.name,
         lastSeenLabel = "now",
         batteryLabel = "50%",
-        trackingModeLabel = "IDLE",
         lastLocationAt = lastLocationAt,
     )
 }

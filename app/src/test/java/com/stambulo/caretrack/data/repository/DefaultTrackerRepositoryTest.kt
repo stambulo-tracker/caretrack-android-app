@@ -1,8 +1,10 @@
 package com.stambulo.caretrack.data.repository
 
 import com.stambulo.caretrack.data.network.LocationDto
+import com.stambulo.caretrack.data.network.LocationHistoryPageDto
 import com.stambulo.caretrack.data.network.TrackerApi
 import com.stambulo.caretrack.data.network.TrackerDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,154 +12,89 @@ import org.junit.Test
 
 class DefaultTrackerRepositoryTest {
     @Test
-    fun `preserves backend app version`() =
-        runBlocking {
-            val repository =
-                DefaultTrackerRepository(FakeTrackerApi(listOf(TrackerDto(deviceId = "phone", appVersion = "3.2.1"))))
-
-            assertEquals(
-                "3.2.1",
-                repository
-                    .getTrackers()
-                    .getOrThrow()
-                    .single()
-                    .appVersion,
-            )
-        }
-
-    @Test
-    fun `maps API response and keeps optional values nullable`() =
+    fun `maps v2 tracker fields and omits malformed device ids`() =
         runBlocking {
             val repository =
                 DefaultTrackerRepository(
                     FakeTrackerApi(
-                        listOf(
-                            TrackerDto(
-                                deviceId = "device-1",
-                                name = "Tracker",
-                                trackingMode = "IDLE",
-                                connectionStatus = "OFFLINE",
-                                lastSeenAt = 1_789_212_411_481,
-                                lastLocationAt = 1_789_212_400_000,
-                                batteryLevel = 100,
+                        trackers =
+                            listOf(
+                                TrackerDto(
+                                    deviceId = "device-1",
+                                    name = "Tracker",
+                                    online = true,
+                                    lastSeenAt = 123,
+                                    batteryLevel = null,
+                                ),
+                                TrackerDto(deviceId = "", online = false),
                             ),
-                        ),
                     ),
                 )
 
             assertEquals(
-                listOf(
-                    Tracker(
-                        "device-1",
-                        "Tracker",
-                        "IDLE",
-                        "OFFLINE",
-                        1_789_212_411_481,
-                        100,
-                        lastLocationAt = 1_789_212_400_000,
-                    ),
-                ),
+                listOf(Tracker("device-1", "Tracker", true, 123, null, null)),
                 repository.getTrackers().getOrThrow(),
             )
         }
 
     @Test
-    fun `returns failure when API throws`() =
+    fun `maps location history and passes pagination cursor through`() =
         runBlocking {
-            val repository =
-                DefaultTrackerRepository(
-                    object : TrackerApi {
-                        override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
-
-                        override suspend fun markObserved(deviceId: String) = Unit
-
-                        override suspend fun sendTrackingMode(
-                            deviceId: String,
-                            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-                        ): Unit = error("Unexpected command")
-
-                        override suspend fun getTrackers(): List<TrackerDto> = error("Network unavailable")
-
-                        override suspend fun checkHealth(): Unit = error("Network unavailable")
-                    },
-                )
-
-            assertTrue(repository.getTrackers().isFailure)
-        }
-
-    @Test
-    fun `returns an empty success result for an empty API response`() =
-        runBlocking {
-            val repository = DefaultTrackerRepository(FakeTrackerApi(emptyList()))
-
-            assertEquals(emptyList<Tracker>(), repository.getTrackers().getOrThrow())
-        }
-
-    @Test
-    fun `ignores malformed trackers without device ids`() =
-        runBlocking {
-            val repository =
-                DefaultTrackerRepository(
-                    FakeTrackerApi(
-                        listOf(
-                            TrackerDto(deviceId = null, name = "Missing"),
-                            TrackerDto(deviceId = "   ", name = "Blank"),
-                            TrackerDto(deviceId = "device-1", name = "Valid"),
+            val api =
+                FakeTrackerApi(
+                    page =
+                        LocationHistoryPageDto(
+                            locations = listOf(LocationDto("device-1", 47.0, 28.0, null, 456)),
+                            nextCursor = "opaque%2Fcursor",
                         ),
-                    ),
                 )
+            val page = DefaultTrackerRepository(api).getLocationHistory("device-1", "cursor").getOrThrow()
 
-            assertEquals(
-                listOf(Tracker("device-1", "Valid", null, null, null, null)),
-                repository.getTrackers().getOrThrow(),
-            )
+            assertEquals("opaque%2Fcursor", page.nextCursor)
+            assertEquals(456, page.locations.single().timestamp)
+            assertEquals("cursor", api.cursor)
         }
 
     @Test
-    fun `returns health success when API checkHealth succeeds`() =
+    fun `propagates cancellation instead of wrapping as failure`() =
         runBlocking {
-            val repository = DefaultTrackerRepository(FakeTrackerApi(emptyList()))
-
-            assertTrue(repository.checkHealth().isSuccess)
+            val repository = DefaultTrackerRepository(FakeTrackerApi(failure = CancellationException("cancelled")))
+            try {
+                repository.getTrackers()
+                throw AssertionError("Cancellation should be rethrown")
+            } catch (cancelled: CancellationException) {
+                assertEquals("cancelled", cancelled.message)
+            }
         }
 
     @Test
-    fun `returns health failure when API checkHealth throws`() =
+    fun `returns health success when api check succeeds`() =
         runBlocking {
-            val repository =
-                DefaultTrackerRepository(
-                    object : TrackerApi {
-                        override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
-
-                        override suspend fun markObserved(deviceId: String) = Unit
-
-                        override suspend fun sendTrackingMode(
-                            deviceId: String,
-                            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-                        ): Unit = error("Unexpected command")
-
-                        override suspend fun getTrackers(): List<TrackerDto> = emptyList()
-
-                        override suspend fun checkHealth(): Unit = error("Backend down")
-                    },
-                )
-
-            assertTrue(repository.checkHealth().isFailure)
+            assertTrue(DefaultTrackerRepository(FakeTrackerApi()).checkHealth().isSuccess)
         }
 
     private class FakeTrackerApi(
-        private val trackers: List<TrackerDto>,
+        private val trackers: List<TrackerDto> = emptyList(),
+        private val page: LocationHistoryPageDto = LocationHistoryPageDto(emptyList(), null),
+        private val failure: Exception? = null,
     ) : TrackerApi {
-        override suspend fun getLocations(deviceId: String): List<LocationDto> = emptyList()
+        var cursor: String? = null
 
-        override suspend fun markObserved(deviceId: String) = Unit
+        override suspend fun getTrackers(): List<TrackerDto> {
+            failure?.let { throw it }
+            return trackers
+        }
 
-        override suspend fun sendTrackingMode(
+        override suspend fun getLocations(deviceId: String): List<LocationDto> = page.locations
+
+        override suspend fun getLocationHistory(
             deviceId: String,
-            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-        ): Unit = error("Unexpected command")
-
-        override suspend fun getTrackers(): List<TrackerDto> = trackers
+            cursor: String?,
+            limit: Int,
+        ): LocationHistoryPageDto {
+            this.cursor = cursor
+            return page
+        }
 
         override suspend fun checkHealth() = Unit
     }

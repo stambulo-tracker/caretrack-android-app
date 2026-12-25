@@ -27,7 +27,7 @@ class DevicesPollingTest {
             try {
                 runCurrent()
                 val selected = viewModel.uiState.value.findDevice("google-id")
-                assertDeviceState(viewModel, TrackerConnectionUiState.Online, isDetailsAvailable = true)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Online, isOnline = true)
 
                 repository.available = false
                 advanceTimeBy(100)
@@ -38,41 +38,31 @@ class DevicesPollingTest {
                 repository.available = true
                 repository.trackers =
                     repository.trackers.map {
-                        it.copy(
-                            connectionStatus = "OFFLINE",
-                            batteryLevel = 25,
-                            trackingMode = "PRECISE",
-                        )
+                        it.copy(online = false, batteryLevel = 25)
                     }
                 advanceTimeBy(100)
                 runCurrent()
                 assertTrue(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isOnline = false)
                 assertEquals(
                     "25%",
                     viewModel.uiState.value
                         .findDevice("google-id")
                         ?.batteryLabel,
                 )
-                assertEquals(
-                    "PRECISE",
-                    viewModel.uiState.value
-                        .findDevice("google-id")
-                        ?.trackingModeLabel,
-                )
 
                 repository.available = false
                 advanceTimeBy(100)
                 runCurrent()
                 assertFalse(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isDetailsAvailable = false)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Offline, isOnline = false)
 
                 repository.available = true
-                repository.trackers = repository.trackers.map { it.copy(connectionStatus = "ONLINE") }
+                repository.trackers = repository.trackers.map { it.copy(online = true) }
                 advanceTimeBy(100)
                 runCurrent()
                 assertTrue(viewModel.uiState.value.isBackendAvailable)
-                assertDeviceState(viewModel, TrackerConnectionUiState.Online, isDetailsAvailable = true)
+                assertDeviceState(viewModel, TrackerConnectionUiState.Online, isOnline = true)
 
                 repository.trackers = emptyList()
                 advanceTimeBy(100)
@@ -87,25 +77,18 @@ class DevicesPollingTest {
     private fun assertDeviceState(
         viewModel: DevicesViewModel,
         connectionState: TrackerConnectionUiState,
-        isDetailsAvailable: Boolean,
+        isOnline: Boolean,
     ) {
         val device = viewModel.uiState.value.findDevice("google-id")
         assertEquals(connectionState, device?.connectionState)
-        assertEquals(isDetailsAvailable, device?.isDetailsAvailable)
+        assertEquals(isOnline, device?.isOnline)
     }
 
     private class PollingRepository : TrackerRepository {
         override suspend fun getLatestLocation(deviceId: String): Result<DeviceLocation?> = Result.success(null)
 
-        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
-
-        override suspend fun sendTrackingMode(
-            deviceId: String,
-            mode: com.stambulo.caretrack.data.repository.TrackingMode,
-        ): Result<Unit> = error("Unexpected command")
-
         var available = true
-        var trackers = listOf(Tracker("google-id", "Google", "IDLE", "ONLINE", System.currentTimeMillis(), 78))
+        var trackers = listOf(Tracker("google-id", "Google", true, System.currentTimeMillis(), 78))
 
         override suspend fun getTrackers(): Result<List<Tracker>> =
             if (available) Result.success(trackers) else Result.failure(IllegalStateException("Unavailable"))

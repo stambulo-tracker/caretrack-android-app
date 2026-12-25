@@ -32,9 +32,7 @@ private val previewDevice =
         connectionLabel = "Онлайн",
         lastSeenLabel = "Обновлено 15 сек. назад",
         batteryLabel = "78%",
-        trackingModeLabel = "PRECISE",
         illustration = DeviceIllustration.Lavender,
-        appVersion = "1.1",
         lastLocationAt = previewLocation.timestamp,
     )
 

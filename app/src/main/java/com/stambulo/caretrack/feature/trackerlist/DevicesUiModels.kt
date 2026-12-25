@@ -2,7 +2,6 @@ package com.stambulo.caretrack.feature.trackerlist
 
 enum class TrackerConnectionUiState {
     Online,
-    ConnectionLost,
     Offline,
 }
 
@@ -19,19 +18,17 @@ data class TrackerListItemUiModel(
     val connectionLabel: String,
     val lastSeenLabel: String,
     val batteryLabel: String,
-    val trackingModeLabel: String,
     val illustration: DeviceIllustration = DeviceIllustration.Lavender,
-    val appVersion: String? = null,
     val lastLocationAt: Long? = null,
 ) {
-    val isDetailsAvailable: Boolean
+    val isOnline: Boolean
         get() = connectionState == TrackerConnectionUiState.Online
 }
 
 internal val trackerDisplayComparator =
     Comparator<TrackerListItemUiModel> { left, right ->
-        val leftOnline = left.connectionState == TrackerConnectionUiState.Online
-        val rightOnline = right.connectionState == TrackerConnectionUiState.Online
+        val leftOnline = left.isOnline
+        val rightOnline = right.isOnline
         if (leftOnline != rightOnline) {
             return@Comparator if (leftOnline) -1 else 1
         }
@@ -62,8 +59,8 @@ data class DevicesSummary(
         fun from(devices: List<TrackerListItemUiModel>): DevicesSummary =
             DevicesSummary(
                 total = devices.size,
-                online = devices.count { it.connectionState == TrackerConnectionUiState.Online },
-                notOnline = devices.count { it.connectionState != TrackerConnectionUiState.Online },
+                online = devices.count(TrackerListItemUiModel::isOnline),
+                notOnline = devices.count { !it.isOnline },
             )
     }
 }

@@ -2,7 +2,6 @@
 
 package com.stambulo.caretrack.feature.trackerlist
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -17,25 +16,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import com.stambulo.caretrack.R
 import com.stambulo.caretrack.data.repository.DeviceLocation
-import com.stambulo.caretrack.data.repository.TrackingMode
 import com.stambulo.caretrack.feature.devicemap.DeviceMapScreen
 import com.stambulo.caretrack.feature.devicemap.DevicePositionMap
 import com.stambulo.caretrack.feature.devicemap.MapPositionKind
 import com.stambulo.caretrack.feature.trackerdetails.DeviceDetailsScreen
 import com.stambulo.caretrack.feature.trackerdetails.DeviceLocationState
 
+@Suppress("LongMethod")
 @Composable
 fun DevicesRoute(
     state: DevicesUiState,
     onRetry: () -> Unit,
     onRefresh: () -> Unit = {},
-    modeCommands: Map<String, ModeCommandState> = emptyMap(),
-    onTrackingModeChange: (String, TrackingMode) -> Unit = { _, _ -> },
     onObservedDeviceChange: (String?) -> Unit = {},
     locationState: DeviceLocationState = DeviceLocationState(),
+    historyState: DeviceHistoryState = DeviceHistoryState(),
+    onLoadHistory: (String, Boolean) -> Unit = { _, _ -> },
+    onRename: (String, String, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
     onLocationRetry: () -> Unit = {},
     deleting: Set<String> = emptySet(),
     deleteError: String? = null,
@@ -47,7 +45,6 @@ fun DevicesRoute(
         DevicePositionMap(point, modifier, positionKind = kind)
     },
 ) {
-    val context = LocalContext.current
     var selectedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     val deleteConfirmation = rememberDeleteConfirmationState()
     DeviceDeletionHandler(
@@ -63,11 +60,18 @@ fun DevicesRoute(
         onClearDeletedDevice()
     }
     var mapOpen by rememberSaveable { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
     var mapFromList by rememberSaveable { mutableStateOf(false) }
     val deviceId = selectedDeviceId
     ObserveDevice(deviceId, onObservedDeviceChange)
     BackHandler(enabled = deviceId != null) {
-        if (mapOpen && !mapFromList) mapOpen = false else selectedDeviceId = null
+        if (historyOpen) {
+            historyOpen = false
+        } else if (mapOpen && !mapFromList) {
+            mapOpen = false
+        } else {
+            selectedDeviceId = null
+        }
     }
     if (deviceId == null) {
         DevicesList(
@@ -81,13 +85,24 @@ fun DevicesRoute(
             onRetry = onRetry,
             onRefresh = onRefresh,
         )
+    } else if (historyOpen) {
+        DeviceHistoryScreen(
+            name = state.findDevice(deviceId)?.name,
+            history = historyState.takeIf { it.deviceId == deviceId } ?: DeviceHistoryState(deviceId),
+            onBack = { historyOpen = false },
+            onLoadMore = { onLoadHistory(deviceId, true) },
+            onRetry = { onLoadHistory(deviceId, false) },
+        )
     } else if (mapOpen) {
         DeviceMapScreen(
             device = state.findDevice(deviceId),
             locationState = locationState.forDevice(deviceId),
             onBack = { if (mapFromList) selectedDeviceId = null else mapOpen = false },
             onRetry = onLocationRetry,
-            onHistory = { showHistoryNotImplemented(context) },
+            onHistory = {
+                historyOpen = true
+                onLoadHistory(deviceId, false)
+            },
             mapContent = mapContent,
             isBackendAvailable = state.isBackendAvailable,
         )
@@ -97,11 +112,14 @@ fun DevicesRoute(
             state = state,
             onBack = { selectedDeviceId = null },
             onRetry = onRetry,
-            modeCommand = modeCommands[deviceId],
-            onTrackingModeChange = { onTrackingModeChange(deviceId, it) },
             locationState = locationState.forDevice(deviceId),
             onLocationRetry = onLocationRetry,
             onOpenMap = { mapOpen = true },
+            onOpenHistory = {
+                historyOpen = true
+                onLoadHistory(deviceId, false)
+            },
+            onRename = { name, done -> onRename(deviceId, name, done) },
         )
     }
 }
@@ -117,10 +135,6 @@ private fun ObserveDevice(
     }
 }
 
-private fun showHistoryNotImplemented(context: android.content.Context) {
-    Toast.makeText(context, R.string.history_not_implemented, Toast.LENGTH_SHORT).show()
-}
-
 @Composable
 private fun DevicesList(
     state: DevicesUiState,
@@ -131,7 +145,7 @@ private fun DevicesList(
 ) {
     DevicesScreen(
         state = state,
-        onDeviceClick = { onDeviceClick(it, state.findDevice(it)?.isDetailsAvailable != true) },
+        onDeviceClick = { onDeviceClick(it, state.findDevice(it)?.isOnline != true) },
         onDeviceLongClick = {
             val device = state.findDevice(it)
             if (device != null && device.connectionState != TrackerConnectionUiState.Online) {

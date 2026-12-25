@@ -3,7 +3,6 @@ package com.stambulo.caretrack.feature.trackerlist
 import com.stambulo.caretrack.data.repository.DeviceLocation
 import com.stambulo.caretrack.data.repository.Tracker
 import com.stambulo.caretrack.data.repository.TrackerRepository
-import com.stambulo.caretrack.data.repository.TrackingMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -75,12 +74,5 @@ class DeviceLocationPollingTest {
         override suspend fun getTrackers(): Result<List<Tracker>> = Result.success(emptyList())
 
         override suspend fun checkHealth(): Result<Unit> = Result.success(Unit)
-
-        override suspend fun markObserved(deviceId: String): Result<Unit> = Result.success(Unit)
-
-        override suspend fun sendTrackingMode(
-            deviceId: String,
-            mode: TrackingMode,
-        ): Result<Unit> = Result.success(Unit)
     }
 }

@@ -23,6 +23,13 @@ android {
                 .gradleProperty("caretrack.mapStyleUrl")
                 .getOrElse("https://tiles.openfreemap.org/styles/liberty")
         buildConfigField("String", "MAP_STYLE_URL", "\"$mapStyle\"")
+        val trackerApiV2BaseUrl =
+            providers
+                .gradleProperty("caretrack.trackerApiV2BaseUrl")
+                .getOrElse("https://api.stambulo.com/")
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+        buildConfigField("String", "TRACKER_API_V2_BASE_URL", "\"$trackerApiV2BaseUrl\"")
     }
 
     buildTypes {
