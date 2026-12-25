@@ -1,60 +1,61 @@
 # CareTrack — Android Observer
 
-CareTrack is the Android observer application in a personal location-tracking system. It presents the status and last known position of registered tracking devices, provides a selected-device map, and lets an observer request changes to a device's tracking mode.
+CareTrack is the Android observer application in the Tracker Ecosystem, a personal location-tracking system. It connects to Tracker Server API v2 to display registered devices, their last known positions and coordinate history.
 
-**Project status:** development prototype for controlled testing. The current backend integration is not intended for public access or real personal location data without additional security controls.
+**Project status:** development prototype for controlled testing. The v2 client is implemented; full end-to-end verification, authentication and device-level access control remain planned work. Do not expose the unauthenticated backend or use real personal location records in a public demonstration.
 
 ## Features
 
-- Device list with connection status, last activity, battery level and tracking mode.
-- Automatic polling, manual refresh and separate backend-availability feedback.
-- Selected-device details and last known location on a native MapLibre map, including coordinate accuracy and timestamp.
-- Fresh and stale location indicators, with explicit handling of disconnected devices and missing coordinates.
-- Tracking-mode requests with pending, success and failure states.
-- Device observation and location polling tied to the selected device.
-- Reusable Compose UI components and centralized design tokens.
+- Device list with server-reported online/offline status, last contact time and battery level.
+- Automatic foreground polling, manual refresh and separate backend-availability feedback; previously loaded data remains visible in memory after a failed refresh.
+- Scrollable device details with an embedded square (1:1) MapLibre map, coordinate timestamp, accuracy and last-known position indicators.
+- Selected-device location polling, explicit loading/error/empty states, and device history with cursor-based pagination.
+- Device renaming and confirmed deletion of offline devices. Online devices cannot be deleted through the current Observer UI.
+- Reusable Compose UI components, centralized design tokens, light and dark themes, and synthetic-data previews.
 
-Location-history browsing is not implemented in this revision.
+Tracker v2 no longer supports remote tracking-mode commands or observer leases. CareTrack does not implement those features in this revision.
 
 ## System context
 
 | Component | Responsibility |
 | --- | --- |
-| Tracker Android | Captures location and device state and sends them to the server. |
-| Tracker Server | Receives and stores tracking data and exposes a device API. |
-| CareTrack (this repository) | Observes devices, displays their status and last known position, and requests tracking-mode changes. |
+| Tracker Android | Captures location and device state, persists measurements locally and synchronizes them with the server. |
+| Tracker Server | Validates and stores location batches and exposes device status and location history through API v2. |
+| CareTrack (this repository) | Observes devices, displays their status and last known position, retrieves paginated history, and supports device renaming and deletion. |
 
 ```mermaid
 flowchart LR
-    T[Tracker Android] -->|Location and device state| S[Tracker Server]
-    C[CareTrack Android] -->|Device queries and mode requests| S
-    S -->|Device status and location| C
+    T[Tracker Android] -->|Location batches and device state| S[Tracker Server v2]
+    S -->|Acknowledgements and rejections| T
+    C[CareTrack Android] -->|Device and history queries| S
+    S -->|Device status and stored locations| C
+    C -->|Rename and delete requests| S
 ```
-
-The diagram describes the intended system roles. The current CareTrack client uses the earlier API contract; compatibility with Tracker Server v2 requires integration work and verification.
 
 ## Architecture
 
-The application uses a layered, MVVM-style architecture with reactive UI state and explicit repository and network interfaces. Dependencies are assembled in `MainActivity`; no dependency-injection framework is required.
+The app uses a layered, MVVM-style architecture with reactive UI state and explicit repository and network interfaces. Dependencies are assembled in `MainActivity`; no dependency-injection framework is required. The v2 adapter preserves the existing repository contract while isolating the new wire models.
 
 ```mermaid
 flowchart TD
     UI[Jetpack Compose screens] --> VM[DevicesViewModel]
     VM --> R[TrackerRepository interface]
     R --> DR[DefaultTrackerRepository]
-    DR --> A[TrackerApi interface]
-    A --> K[KtorTrackerApi]
-    K --> API[Backend API]
+    DR --> A[TrackerApi contract]
+    A --> AD[TrackerApiV2Adapter]
+    AD --> K[KtorTrackerApiV2]
+    K --> API[Tracker Server API v2]
     VM -. StateFlow UI state .-> UI
-    UI --> M[MapLibre MapView / DeviceMapController]
+    UI --> M[Embedded MapLibre MapView]
     UI --> U[ui-lib]
     U --> D[design-tokens]
 ```
 
-- **Presentation:** Compose screens, UI models, and a `ViewModel` exposing `StateFlow` for device, location and command state.
-- **Data:** `TrackerRepository` abstracts network operations and maps network DTOs to application models. `KtorTrackerApi` uses a Ktor HTTP client with Kotlinx Serialization.
-- **Map:** `DeviceMapController` manages the native MapLibre renderer, GeoJSON position marker and camera. Map lifecycle and memory callbacks are forwarded to the renderer.
-- **Concurrency:** Kotlin coroutines handle device polling, selected-device observation and tracking-mode request confirmation. The ViewModel uses cancellation and timeouts to manage asynchronous work.
+- **Presentation:** Compose screens and `DevicesViewModel` expose device-list, selected-location and history state through `StateFlow`.
+- **Data:** `DefaultTrackerRepository` maps network results into application models. `TrackerApiV2Adapter` converts v2 timestamps from ISO 8601 to epoch milliseconds and maps paginated responses into the existing repository contract.
+- **Networking:** `KtorTrackerApiV2` uses Ktor Client with the OkHttp engine and Kotlinx Serialization, with typed HTTP, network, timeout and invalid-response errors.
+- **Concurrency:** coroutine jobs poll the device list and latest location of the selected device, with cancellation on stop; manual refresh and automatic list refresh are coordinated.
+- **Map:** `EmbeddedDeviceMap` hosts the square map, while `DeviceMapController` manages the native renderer, GeoJSON marker and camera. See [map documentation](docs/device-map.md) for details.
 
 ### Gradle modules
 
@@ -64,7 +65,19 @@ flowchart TD
 | `:ui-lib` | Reusable Compose components and application theme. |
 | `:design-tokens` | Shared colors, typography, spacing and dimensions. |
 
-See [selected-device map documentation](docs/device-map.md) for map behavior, configuration, verification and device visibility rules.
+## API v2 integration
+
+| Method and path | Usage |
+| --- | --- |
+| `GET /health` | Backend health check supported by the client. |
+| `GET /api/v2/trackers` | Device list; the current refresh flow checks this data endpoint to determine availability. |
+| `GET /api/v2/trackers/{deviceId}/locations` | Latest point (`limit=1`) or location history (`limit=100` and optional cursor). |
+| `PATCH /api/v2/trackers/{deviceId}` | Rename a device. |
+| `DELETE /api/v2/trackers/{deviceId}` | Delete an offline device through the current UI after confirmation. |
+
+The server reports device connectivity independently of the actual time a location was measured. CareTrack does not apply the former local 30-day visibility filter. Automatic list and selected-location polling currently use a 12-second delay between requests while active, rather than a guaranteed fixed delivery interval.
+
+The current UI classifies a point as fresh only if the reported device is online and the measurement is no more than 25 minutes old and not in the future. Other valid points are shown as last-known positions; a backend failure does not automatically change a previously reported device status to offline.
 
 ## Technology stack
 
@@ -84,11 +97,11 @@ Exact dependency versions are maintained in [`gradle/libs.versions.toml`](gradle
 ### Prerequisites
 
 - Android Studio with support for the project's Android Gradle Plugin and SDK configuration.
-- Android SDK platform 37 (compileSdk and targetSdk); an emulator or device running Android 10 (API 29) or later for installation.
-- JDK 21 to bootstrap Gradle, as used in CI. The checked-in Gradle daemon JVM criteria request JDK 25 and configure toolchain resolution.
-- Internet access for dependency resolution. The default map style also uses an external service.
+- Android SDK platform 37 (compileSdk and targetSdk); an emulator or device running Android 10 (API 29) or later.
+- JDK 21 to bootstrap Gradle, as in CI. The checked-in Gradle daemon JVM criteria request JDK 25 and configure toolchain resolution.
+- Internet access for dependency resolution; the default map style also uses an external service.
 
-Clone this repository, open the root directory in Android Studio and allow Gradle sync to complete. Use the checked-in Gradle wrapper.
+Clone the repository, open its root directory in Android Studio and allow Gradle sync to complete. Use the checked-in Gradle wrapper.
 
 ```bash
 ./gradlew assembleDebug
@@ -97,21 +110,26 @@ Clone this repository, open the root directory in Android Studio and allow Gradl
 
 On Windows, use `gradlew.bat` instead of `./gradlew`.
 
-### Run safely
+### Configure an isolated test backend
 
-The current application has a built-in backend URL in `createCareTrackHttpClient` in `app/src/main/java/com/stambulo/caretrack/data/network/KtorTrackerApi.kt`. It does not yet expose a backend URL Gradle property. For an independent demonstration, configure that URL in a local working copy to point to an isolated, compatible test backend using synthetic device data. Do not use the existing deployment or real location records as a public demo. The app can then be installed using Android Studio's Run action or `./gradlew installDebug`.
+Override the backend base URL with the Gradle property `caretrack.trackerApiV2BaseUrl`. It must point to the root of your own isolated Tracker Server v2 instance, without `/api/v2` or `/health` appended; the client adds those paths.
 
-The optional Gradle property `caretrack.mapStyleUrl` overrides the map style at build time. See [map provider configuration](docs/device-map.md#provider-configuration) for details.
+```bash
+./gradlew assembleDebug -Pcaretrack.trackerApiV2BaseUrl=https://your-private-test-host.example/
+```
+
+Replace the example hostname with a reachable test instance. The same build property may be set in your local Gradle configuration for Android Studio Run or `installDebug`. Verify network isolation and use synthetic device and location data; do not rely on the checked-in default deployment configuration for independent demonstrations.
+
+The optional Gradle property `caretrack.mapStyleUrl` overrides the map style. See [map provider configuration](docs/device-map.md#provider-configuration).
 
 ## Testing and continuous integration
 
 The repository includes unit and instrumentation tests covering:
 
-- Device list loading, polling, sorting and visibility.
-- Backend availability, errors and selected-device observation.
-- Network requests, DTO parsing, repository behavior and tracking-mode commands.
-- Device location freshness, marker geometry and selected-device map state.
-- Compose navigation, tracking-mode UI and native map rendering.
+- API v2 request construction, response validation, adapter timestamp parsing and pagination using synthetic Ktor MockEngine responses.
+- Repository behavior, device list loading, polling, status and selected-device location polling.
+- Location freshness, marker geometry and selected-device map state.
+- Compose navigation, embedded map dimensions, detail/scroll behavior, and native map rendering.
 
 Run the same quality checks, local unit tests and debug build configured in [Android CI](.github/workflows/android-ci.yml):
 
@@ -125,18 +143,18 @@ Run device-based instrumentation tests separately with a connected emulator or d
 ./gradlew connectedDebugAndroidTest
 ```
 
-The instrumentation suite includes a debug-only map-style fixture for deterministic map rendering. Instrumentation tests are not part of the current GitHub Actions workflow.
+A debug-only map-style fixture supports deterministic native-map testing. The current GitHub Actions workflow does not execute instrumentation tests. Passing component-level tests does not establish end-to-end system reliability or validate native gesture behavior on physical devices.
 
 ## Limitations and planned improvements
 
-- Authentication and access control for the complete tracking system.
-- Externalized backend configuration and a reproducible, isolated demo environment.
-- Migration and end-to-end verification against the Tracker Server v2 API.
-- Location-history browsing.
-- Sanitized screenshots and demonstration material; broader automated integration coverage.
+- Authentication and device-level authorization across the tracking system; the current backend is intended only for a protected private test environment.
+- Persistent Room-backed Observer cache and offline history; currently loaded device, location and history state lives in memory.
+- Further refinement of freshness policy, device visibility controls, polling intervals and history presentation.
+- End-to-end integration verification, physical-device map/gesture testing and broader automated integration coverage.
+- A reproducible isolated demo environment and updated, sanitized screenshots and demonstration material.
 
 ## About
 
-Personal engineering project by Anatolie Stambulo, focused on Android development, reactive state management, geolocation visualization, modular UI, and automated testing.
+Personal engineering project by Anatolie Stambulo, focused on Android development, reactive state management, geolocation visualization, modular UI and automated testing.
 
 No open-source license is currently specified in this repository.
